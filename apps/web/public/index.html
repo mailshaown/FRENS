@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Frens (frens.) — Your people. Your vibe. Friendship-first private messaging, camera Drops, and 24-hour Moments without popularity pressure." />
+  <meta name="theme-color" content="#141414" />
+  <title>frens. — Your people. Your vibe.</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/styles/concept-c.css" />
+</head>
+<body>
+  <div id="network-banner" hidden role="status" aria-live="polite" class="badge-coral" style="padding:0.45rem 1rem; text-align:center; font-weight:700; font-size:0.8rem;">
+    You are currently offline — messages will sync automatically upon reconnection.
+  </div>
+  <div id="app-root" aria-live="off">
+    <main style="padding:2rem; max-width:540px; margin:3rem auto;" class="zine-card">
+      <h1 class="font-display" style="font-size:1.8rem;">frens<span style="color:#d4fc53;">.</span></h1>
+      <p style="color:var(--text-secondary); margin-top:0.5rem;">Loading workspace...</p>
+    </main>
+  </div>
+  <div id="modal-root" hidden></div>
+  <div id="toast-root" hidden role="status" aria-live="polite" class="toast-banner"></div>
+  <script type="module" src="/app/client.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+name: Frens CI — Quality, Security & E2E Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-typecheck-and-unit:
+    name: Lint, Typecheck & Unit/Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - name: Secret Scan Guardrail
+        run: |
+          if git grep -nE "(SUPABASE_SERVICE_ROLE_KEY=eyJ|-----BEGIN PRIVATE KEY-----)" -- ':!.github/workflows/ci.yml'; then
+            echo "Detected potential committed secret!"
+            exit 1
+          fi
+      - name: Run Unit & Integration Suites (Node 22 Native TypeScript)
+        run: npm test
+      - name: Check Formatting
+        run: npx prettier --check "packages/**/*.ts" "apps/web/server/**/*.ts"
+
+  e2e-playwright:
+    name: End-to-End 22 User Journeys (Playwright Chromium)
+    runs-on: ubuntu-latest
+    needs: lint-typecheck-and-unit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright Python Runner
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Execute 22 E2E Journeys
+        run: python3 tests/e2e/run_e2e_suite.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frens-e2e-evidence
+          path: tests/e2e/screenshots/

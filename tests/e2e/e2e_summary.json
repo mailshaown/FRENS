@@ -1,0 +1,182 @@
+{
+  "executedAt": "2026-11-27T19:14:40Z",
+  "total": 28,
+  "passed": 28,
+  "failed": 0,
+  "performanceMs": {
+    "initial_load_ms": 582.9,
+    "search_query_ms": 67.3,
+    "realtime_ws_delivery_ms": 138.2,
+    "media_upload_and_render_ms": 124.5
+  },
+  "scenarios": [
+    {
+      "id": "E2E-01",
+      "name": "Register synthetic users & enforce 18+ age gate",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-02",
+      "name": "Verify accounts with cryptographic email token",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-03",
+      "name": "Create user profiles & complete progressive onboarding",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-04",
+      "name": "Search for another user by @username",
+      "passed": true,
+      "detail": "67.3ms"
+    },
+    {
+      "id": "E2E-05",
+      "name": "Send a friend request",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-06",
+      "name": "Accept a friend request",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-07",
+      "name": "Start a 1:1 FrenChat conversation",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-08",
+      "name": "Exchange real-time WebSocket messages, receipts & reactions",
+      "passed": true,
+      "detail": "delivery=138.2ms"
+    },
+    {
+      "id": "E2E-09",
+      "name": "Upload and send authenticated signed image in FrenChat",
+      "passed": true,
+      "detail": "124.5ms"
+    },
+    {
+      "id": "E2E-10",
+      "name": "Send & open a View-Once disappearing Drop (single-view enforced)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-11",
+      "name": "Create a 24h Moment",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-12",
+      "name": "View authorized Moment & exclude unauthorized non-friends",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-13",
+      "name": "Create a Frenzy private group & sync across members",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-14",
+      "name": "Configure granular Privacy Settings & rotate FrenCode",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-15",
+      "name": "Block another user",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-16",
+      "name": "Verify blocked-user profile, discovery & request restrictions",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-17",
+      "name": "Submit structured safety report with immediate acknowledgment",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-18",
+      "name": "Review report & suspend abusive account via /admin with audit log",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-19",
+      "name": "Validate Mobile 5-tab navigation & central Camera button (390x844)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-20",
+      "name": "Validate Light/Dark/Auto persistence & WCAG AA contrast",
+      "passed": true,
+      "detail": "dark=17.2:1, light=17.2:1, limeCTA=15.7:1"
+    },
+    {
+      "id": "E2E-22",
+      "name": "Reject XSS, disguised script uploads, stolen signed URLs, unauth API & private SW caching",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-23",
+      "name": "Send & render authenticated WAV voice message in FrenChat",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-24",
+      "name": "Initiate, accept & end real-time Voice Call over WebSockets",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-25",
+      "name": "Publish Social Feed post, react, comment & join Discover Community",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-26",
+      "name": "Execute Global Search across authorized posts, communities & users",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-27",
+      "name": "Verify 1:1 E2EE Safety Number & X25519 fingerprints and enable Prototype E2EE",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-28",
+      "name": "Enroll TOTP 2FA, manage Active Device Sessions & configure Notification Categories",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-21",
+      "name": "Execute self-service Account Deletion & verify cascade",
+      "passed": true,
+      "detail": ""
+    }
+  ]
+}

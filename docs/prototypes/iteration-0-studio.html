@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>frens. — Iteration 0 Interactive Design & Architecture Prototype</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    @keyframes logoSlideA {
+      0% { opacity: 0; transform: translate(-7px, 5px) scale(0.85); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+    @keyframes logoSlideB {
+      0% { opacity: 0; transform: translate(7px, -5px) scale(0.85); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+    @keyframes logoPopDot {
+      0% { opacity: 0; transform: scale(0.25); }
+      75% { transform: scale(1.15); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .logo-entrance .lp-a { animation: logoSlideA 500ms cubic-bezier(0.22, 1, 0.36, 1) both; transform-box: fill-box; transform-origin: center; }
+    .logo-entrance .lp-b { animation: logoSlideB 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both; transform-box: fill-box; transform-origin: center; }
+    .logo-entrance .lp-d { animation: logoPopDot 450ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both; transform-box: fill-box; transform-origin: center; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .logo-entrance .lp-a, .logo-entrance .lp-b, .logo-entrance .lp-d { animation: none !important; }
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    /* Visual Concept Radius & Framing Modifiers */
+    .concept-A { --r-card: 16px; --r-bubble: 18px; --r-btn: 9999px; --b-width: 1px; }
+    .concept-B { --r-card: 24px; --r-bubble: 22px; --r-btn: 9999px; --b-width: 1px; }
+    .concept-C { --r-card: 8px;  --r-bubble: 10px; --r-btn: 8px;    --b-width: 1.5px; }
+
+    .r-card { border-radius: var(--r-card, 16px); border-width: var(--b-width, 1px); }
+    .r-bubble { border-radius: var(--r-bubble, 18px); }
+    .r-btn { border-radius: var(--r-btn, 9999px); }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #7856FF;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div id="studio-root" class="concept-C min-h-screen flex flex-col transition-colors duration-200" style="background:#141414; color:#FFFFFF;">
+
+    <!-- =====================================================================
+         TOP PROTOTYPE STUDIO CONTROL BAR (Review & Approval Controls)
+         ===================================================================== -->
+    <header id="studio-bar" class="sticky top-0 z-40 border-b px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs" style="background:#19191D; border-color:#2B2B32;">
+      <div class="flex items-center gap-2.5">
+        <span class="px-2 py-0.5 rounded font-bold uppercase tracking-wider" style="background:#D4FC53; color:#141414;">Iter 0 Studio</span>
+        <span class="font-semibold hidden md:inline">Frens Interactive Prototype</span>
+      </div>
+
+      <!-- Studio Switchers -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Viewport / Deliverable Mode -->
+        <div class="flex items-center rounded-lg p-0.5 border" style="border-color:#32323A; background:#121215;" role="group" aria-label="Viewport Mode">
+          <button onclick="setViewport('desktop')" id="vp-desktop" class="px-2.5 py-1 rounded-md font-semibold">Desktop App</button>
+          <button onclick="setViewport('mobile')" id="vp-mobile" class="px-2.5 py-1 rounded-md font-semibold">Mobile 5-Tab</button>
+          <button onclick="setViewport('brand')" id="vp-brand" class="px-2.5 py-1 rounded-md font-semibold">3 Logos & System</button>
+          <button onclick="setViewport('wireframes')" id="vp-wireframes" class="px-2.5 py-1 rounded-md font-semibold">Wireframes</button>
+        </div>
+
+        <!-- Logo Concept Selector -->
+        <label class="flex items-center gap-1">
+          <span class="sr-only">Logo Concept</span>
+          <select id="sel-logo" onchange="setLogoConcept(Number(this.value))" class="rounded-lg px-2 py-1 font-medium border bg-transparent" style="border-color:#32323A;">
+            <option value="1" selected style="background:#19191D; color:#FFF;">Logo 1: Kinetic Bubbles (Approved)</option>
+            <option value="2" style="background:#19191D; color:#FFF;">Logo 2: Pip Mascot</option>
+            <option value="3" style="background:#19191D; color:#FFF;">Logo 3: Bond 'f.'</option>
+          </select>
+        </label>
+
+        <!-- Visual Design Concept Selector -->
+        <label class="flex items-center gap-1">
+          <span class="sr-only">Visual Concept</span>
+          <select id="sel-concept" onchange="setVisualConcept(this.value)" class="rounded-lg px-2 py-1 font-medium border bg-transparent" style="border-color:#32323A;">
+            <option value="A" style="background:#19191D; color:#FFF;">Concept A: Crisp Studio</option>
+            <option value="B" style="background:#19191D; color:#FFF;">Concept B: Soft Kinetic Bento</option>
+            <option value="C" selected style="background:#19191D; color:#FFF;">Concept C: Editorial Zine (Approved)</option>
+          </select>
+        </label>
+
+        <!-- Global Appearance Widget (Light / Dark / Auto) -->
+        <div class="flex items-center rounded-lg p-0.5 border" style="border-color:#32323A; background:#121215;" role="group" aria-label="Appearance Theme">
+          <button onclick="setThemeMode('light')" id="th-light" class="px-2 py-1 rounded-md font-medium">Light</button>
+          <button onclick="setThemeMode('dark')" id="th-dark" class="px-2 py-1 rounded-md font-medium">Dark</button>
+          <button onclick="setThemeMode('auto')" id="th-auto" class="px-2 py-1 rounded-md font-medium">Auto</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         SCREEN JUMP STRIP (For quick testing of Auth, Chat, Cam, Moments, Profile)
+         ===================================================================== -->
+    <div id="screen-strip" class="border-b px-3 sm:px-5 py-2 flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap text-xs" style="border-color:#26262C;">
+      <div class="flex items-center gap-1.5">
+        <span id="strip-label" class="font-medium mr-1" style="color:#A3A3A3;">Preview Screen:</span>
+        <button onclick="setScreen('chats')" id="scr-chats" class="r-btn px-3 py-1 font-semibold border">FrenChat & Drops</button>
+        <button onclick="setScreen('camera')" id="scr-camera" class="r-btn px-3 py-1 font-semibold border">FrenCam Studio</button>
+        <button onclick="setScreen('moments')" id="scr-moments" class="r-btn px-3 py-1 font-semibold border">24h Moments & Inner Circle</button>
+        <button onclick="setScreen('frens')" id="scr-frens" class="r-btn px-3 py-1 font-semibold border">Frens & Requests</button>
+        <button onclick="setScreen('profile')" id="scr-profile" class="r-btn px-3 py-1 font-semibold border">Profile, Vibe & FrenCode</button>
+        <button onclick="setScreen('auth')" id="scr-auth" class="r-btn px-3 py-1 font-semibold border">Landing, Auth (18+) & Onboarding</button>
+        <button onclick="setScreen('admin')" id="scr-admin" class="r-btn px-3 py-1 font-semibold border">Safety & Admin Queue</button>
+      </div>
+      <span id="toast-pill" class="hidden px-3 py-1 rounded-full font-semibold" style="background:#D4FC53; color:#141414;" role="status" aria-live="polite"></span>
+    </div>
+
+    <!-- =====================================================================
+         MAIN DYNAMIC STAGE
+         ===================================================================== -->
+    <main id="main-stage" class="flex-1 p-3 sm:p-5 flex justify-center items-start"></main>
+
+    <!-- =====================================================================
+         MODAL LAYER (View-Once Drop Viewer & FrenCode QR Modal)
+         ===================================================================== -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(10,10,12,0.84);">
+      <div id="modal-box" class="r-card w-full max-w-md p-5 border relative" style="background:#1C1C20; color:#FFFFFF; border-color:#32323A;"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =======================================================================
+       STATE & PERSISTENCE
+       ======================================================================= */
+    const state = {
+      viewport: 'desktop',     // 'desktop' | 'mobile' | 'brand' | 'wireframes'
+      logoConcept: 1,          // 1 | 2 | 3
+      visualConcept: 'C',      // 'A' | 'B' | 'C'
+      themeMode: localStorage.getItem('frens_proto_theme') || 'dark', // 'light' | 'dark' | 'auto'
+      activeScreen: 'chats',   // 'chats' | 'camera' | 'moments' | 'frens' | 'profile' | 'auth' | 'admin'
+      authSubTab: 'signup',    // 'landing' | 'signup' | 'onboarding'
+      onboardingStep: 3,
+      activeChatId: 'maya',
+      vanishMode: 'off',       // 'off' | '30s' | '1m' | '24h'
+      userVibe: "Vibin'",
+      profileAccent: '#D4FC53',
+      inviteToken: 'frn_9kX2mP7q',
+      camFilter: 'original',   // 'original' | 'golden' | 'mono' | 'dusk'
+      camFacing: 'rear',
+      camCaption: 'Golden hour skate + iced matcha',
+      camSticker: '⚡',
+      momentIdx: 0,
+      readReceipts: true,
+      onlineStatus: true,
+      friendReqStates: { zoe: 'received', kai: 'none', noah: 'sent' },
+      chats: {
+        maya: {
+          name: 'Maya Chen',
+          handle: '@maya.chen',
+          vibe: 'In my era',
+          online: true,
+          innerCircle: true,
+          unread: 0,
+          messages: [
+            { id: 'm1', from: 'them', text: 'Are we still hitting the rooftop film screening tonight?', time: '7:41 PM', reactions: ['🔥'] },
+            { id: 'm2', from: 'me', text: '100%! Bringing my 35mm point-and-shoot.', time: '7:42 PM', status: 'Read', reactions: ['💚'] },
+            { id: 'd1', from: 'them', kind: 'drop', caption: 'Outfit check before heading out', dropState: 'unopened', time: '7:44 PM' },
+            { id: 'm3', from: 'them', text: 'Tap the Drop above — it is set to View Once!', time: '7:44 PM', vanishSec: 45, reactions: [] }
+          ]
+        },
+        liam: {
+          name: 'Liam Kowalski',
+          handle: '@liam.k',
+          vibe: 'Lowkey',
+          online: true,
+          innerCircle: true,
+          unread: 2,
+          messages: [
+            { id: 'l1', from: 'them', text: 'Found that vinyl shop off Valencia St.', time: '6:15 PM', reactions: ['⚡'] },
+            { id: 'l2', from: 'them', text: 'Zero algorithm pressure on here feels so refreshing tbh.', time: '6:16 PM', reactions: [] }
+          ]
+        },
+        crew: {
+          name: 'Frenzy: Weekend Film Crew',
+          handle: '5 frens · Private Group',
+          vibe: 'On a mission',
+          isGroup: true,
+          online: true,
+          unread: 0,
+          messages: [
+            { id: 'g1', from: 'Maya', text: '@liam.k bring the tripod!', time: '5:20 PM', reactions: ['👍'] },
+            { id: 'g2', from: 'me', text: 'Pinned the meet-up coordinates. Vanish is off so nobody loses it.', time: '5:24 PM', status: 'Delivered', reactions: [] }
+          ]
+        }
+      },
+      moments: [
+        { author: 'Maya Chen', handle: '@maya.chen', audience: 'Inner Circle', timeAgo: '18m ago', caption: 'Late afternoon espresso tonic before sunset', scene: 'coffee', reacted: '' },
+        { author: 'Liam Kowalski', handle: '@liam.k', audience: 'All Frens', timeAgo: '2h ago', caption: 'Crate digging — zero skips on side A', scene: 'vinyl', reacted: '' },
+        { author: 'Sora Takahashi', handle: '@sora.t', audience: 'Inner Circle', timeAgo: '5h ago', caption: 'Park bench sketching session (Touching grass)', scene: 'park', reacted: '' }
+      ],
+      reports: [
+        { id: 'CASE-104', target: '@spam_bot_99', category: 'Spam / Unsolicited Links', status: 'Open', evidence: 'Voluntary reporter attachment (1 msg)' },
+        { id: 'CASE-103', target: '@impersonator_x', category: 'Impersonation', status: 'Restricted (24h)', evidence: 'Profile metadata snapshot' }
+      ]
+    };
+
+    let dropTimerInterval = null;
+
+    function isDarkResolved() {
+      if (state.themeMode === 'dark') return true;
+      if (state.themeMode === 'light') return false;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function palette() {
+      const dark = isDarkResolved();
+      return dark ? {
+        dark: true,
+        canvas: '#141414',
+        surface: '#1C1C20',
+        elevated: '#242429',
+        border: '#2C2C34',
+        ink: '#FFFFFF',
+        muted: '#A3A3A3',
+        lime: '#D4FC53',
+        limeInk: '#141414',
+        violet: '#7856FF',
+        coral: '#FF704B',
+        bubbleMe: '#D4FC53',
+        bubbleMeInk: '#141414',
+        bubbleThem: '#25252B',
+        bubbleThemInk: '#FFFFFF'
+      } : {
+        dark: false,
+        canvas: '#F7F7F7',
+        surface: '#FFFFFF',
+        elevated: '#F0F0F2',
+        border: '#E3E3E7',
+        ink: '#141414',
+        muted: '#575757',
+        lime: '#D4FC53',
+        limeInk: '#141414',
+        violet: '#7856FF',
+        coral: '#FF704B',
+        bubbleMe: '#141414',
+        bubbleMeInk: '#FFFFFF',
+        bubbleThem: '#EFEFF2',
+        bubbleThemInk: '#141414'
+      };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-pill');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    /* =======================================================================
+       THREE ORIGINAL FRENS VECTOR LOGOS
+       ======================================================================= */
+    function getLogoSVG(concept = state.logoConcept, size = 34, mono = false, darkBg = isDarkResolved()) {
+      const strokeBg = darkBg ? '#141414' : '#FFFFFF';
+      const primaryInk = darkBg ? '#FFFFFF' : '#141414';
+      if (concept === 1) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" aria-label="Frens Logo Concept 1">
+          <path class="lp-b" d="M22 14C22 9.58 25.58 6 30 6H36C40.42 6 44 9.58 44 14V22C44 26.42 40.42 30 36 30H33L27 35V30C24.24 30 22 27.76 22 25V14Z" fill="${mono ? primaryInk : '#7856FF'}" opacity="${mono ? '0.55' : '1'}"/>
+          <path class="lp-a" d="M4 21C4 16.03 8.03 12 13 12H21C25.97 12 30 16.03 30 21V28C30 32.97 25.97 37 21 37H15L8 42.5V37C5.79 37 4 35.21 4 33V21Z" fill="${mono ? primaryInk : '#D4FC53'}" stroke="${strokeBg}" stroke-width="2.5"/>
+          <circle class="lp-d" cx="17" cy="24.5" r="2.6" fill="${mono ? strokeBg : '#141414'}"/>
+        </svg>`;
+      }
+      if (concept === 2) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" aria-label="Frens Logo Concept 2">
+          <rect class="lp-a" x="9" y="6" width="30" height="36" rx="15" fill="${mono ? primaryInk : '#D4FC53'}" stroke="${ !darkBg && !mono ? '#141414' : 'none'}" stroke-width="1.5"/>
+          <rect class="lp-b" x="16.5" y="16" width="5" height="10" rx="2.5" fill="${mono ? strokeBg : '#141414'}"/>
+          <rect class="lp-b" x="26.5" y="16" width="5" height="10" rx="2.5" fill="${mono ? strokeBg : '#141414'}"/>
+          <path class="lp-b" d="M20 31.5C22.2 33.5 25.8 33.5 28 31.5" stroke="${mono ? strokeBg : '#141414'}" stroke-width="3" stroke-linecap="round"/>
+          <circle class="lp-d" cx="38" cy="11" r="4.5" fill="${mono ? primaryInk : '#7856FF'}"/>
+        </svg>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" aria-label="Frens Logo Concept 3">
+        <path class="lp-a" d="M31 9H25.5C20.8 9 18 11.8 18 16.5V39" stroke="${primaryInk}" stroke-width="6" stroke-linecap="round"/>
+        <path class="lp-b" d="M11 24H28" stroke="${mono ? primaryInk : '#7856FF'}" stroke-width="6" stroke-linecap="round"/>
+        <circle class="lp-d" cx="35.5" cy="36.5" r="5" fill="${mono ? primaryInk : '#D4FC53'}" stroke="${!darkBg && !mono ? '#141414' : 'none'}" stroke-width="1.5"/>
+      </svg>`;
+    }
+
+    function brandLockupHTML(p, animate = false) {
+      const dotColor = p.dark ? '#D4FC53' : '#7856FF';
+      return `<div class="flex items-center gap-2.5 ${animate ? 'logo-entrance' : ''}">
+        ${getLogoSVG(state.logoConcept, 32, false, p.dark)}
+        <span class="text-xl font-bold tracking-tight" style="letter-spacing:-0.04em;">frens<span style="color:${dotColor};">.</span></span>
+      </div>`;
+    }
+
+    /* =======================================================================
+       SCREEN RENDERERS (Modular Workspace Content)
+       ======================================================================= */
+    function renderChatsScreen(p, compact = false) {
+      const active = state.chats[state.activeChatId];
+      const listHTML = Object.entries(state.chats).map(([id, c]) => {
+        const isSel = id === state.activeChatId;
+        const last = c.messages[c.messages.length - 1];
+        const preview = last.kind === 'drop' ? '📸 Disappearing Drop' : last.text;
+        return `<button onclick="selectChat('${id}')" class="w-full text-left p-3 r-card mb-1.5 flex items-center justify-between gap-2.5 transition border"
+          style="background:${isSel ? p.elevated : 'transparent'}; border-color:${isSel ? p.border : 'transparent'};">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="relative w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
+              style="background:${c.innerCircle ? '#7856FF' : '#D4FC53'}; color:${c.innerCircle ? '#FFF' : '#141414'};">
+              ${c.name.slice(0,2).toUpperCase()}
+              ${c.online && state.onlineStatus ? `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2" style="background:#D4FC53; border-color:${p.surface};" title="Online"></span>` : ''}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold truncate">${c.name}</span>
+                ${c.innerCircle ? `<span class="text-xs px-1.5 py-0.2 rounded font-semibold" style="background:#7856FF; color:#FFF;">★</span>` : ''}
+              </div>
+              <p class="text-xs truncate mt-0.5" style="color:${p.muted};">${preview}</p>
+            </div>
+          </div>
+          ${c.unread ? `<span class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:#D4FC53; color:#141414;">${c.unread}</span>` : `<span class="text-xs" style="color:${p.muted};">${last.time}</span>`}
+        </button>`;
+      }).join('');
+
+      const msgsHTML = active.messages.map(m => {
+        const isMe = m.from === 'me';
+        if (m.kind === 'drop') {
+          const opened = m.dropState !== 'unopened';
+          return `<div class="flex ${isMe ? 'justify-end' : 'justify-start'} my-2">
+            <div class="r-card p-3.5 border max-w-xs w-full" style="background:${p.elevated}; border-color:${opened ? p.border : '#FF704B'};">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold flex items-center gap-1.5">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${opened ? p.muted : '#FF704B'};"></span>
+                  ${opened ? 'Drop Opened · Expired' : 'Instant Drop · View Once'}
+                </span>
+                <span class="text-xs font-mono" style="color:${p.muted};">${m.time}</span>
+              </div>
+              <p class="text-xs mt-1.5" style="color:${p.muted};">${opened ? 'Media purged from active view per Drop policy.' : m.caption}</p>
+              <div class="mt-2.5">
+                ${opened
+                  ? `<span class="inline-block text-xs px-3 py-1 rounded-full border font-medium" style="border-color:${p.border}; color:${p.muted};">Expired (410)</span>`
+                  : `<button onclick="openDropModal('${m.id}')" class="r-btn w-full py-1.5 px-3 text-xs font-bold" style="background:#FF704B; color:#141414;">Tap to Open Drop (5s)</button>`}
+              </div>
+            </div>
+          </div>`;
+        }
+
+        return `<div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} my-2">
+          <div class="flex items-center gap-1.5 mb-0.5 text-xs" style="color:${p.muted};">
+            <span>${isMe ? 'You' : m.from === 'them' ? active.name.split(' ')[0] : m.from}</span>
+            <span>· ${m.time}</span>
+            ${m.vanishSec ? `<span class="px-1.5 py-0.2 rounded font-mono font-semibold" style="background:#FF704B; color:#141414;">Vanish ${m.vanishSec}s</span>` : ''}
+          </div>
+          <div class="r-bubble px-3.5 py-2.5 max-w-sm text-sm leading-relaxed"
+            style="background:${isMe ? p.bubbleMe : p.bubbleThem}; color:${isMe ? p.bubbleMeInk : p.bubbleThemInk};">
+            ${escapeHTML(m.text)}
+          </div>
+          <div class="flex items-center gap-1.5 mt-1 text-xs">
+            ${(m.reactions || []).map(r => `<button onclick="toggleReaction('${m.id}','${r}')" class="px-1.5 py-0.5 rounded-full border" style="border-color:${p.border}; background:${p.surface};">${r} 1</button>`).join('')}
+            <button onclick="toggleReaction('${m.id}','🔥')" class="px-1.5 py-0.5 rounded-full opacity-70 hover:opacity-100" style="color:${p.muted};" title="React with fire">+🔥</button>
+            ${isMe && m.status ? `<span class="font-medium ml-1" style="color:${p.muted};">✓✓ ${state.readReceipts ? m.status : 'Sent'}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
+      return `<div class="grid grid-cols-1 ${compact ? '' : 'lg:grid-cols-12'} gap-3 w-full">
+        <!-- Thread List -->
+        <div class="${compact ? 'mb-2' : 'lg:col-span-4'} r-card p-3 border" style="background:${p.surface}; border-color:${p.border};">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-bold">FrenChat</h2>
+            <span class="text-xs px-2 py-0.5 rounded-full font-semibold" style="background:${p.elevated}; color:${p.muted};">E2EE Prototype Ready</span>
+          </div>
+          <!-- Moments Mini Strip -->
+          <div class="flex items-center gap-2.5 pb-2.5 mb-2.5 border-b overflow-x-auto" style="border-color:${p.border};">
+            ${state.moments.map((mo, idx) => `
+              <button onclick="openMomentAt(${idx})" class="flex flex-col items-center shrink-0">
+                <span class="w-11 h-11 rounded-full p-0.5 flex items-center justify-center" style="background:${mo.audience === 'Inner Circle' ? '#7856FF' : '#D4FC53'};">
+                  <span class="w-full h-full rounded-full flex items-center justify-center text-xs font-bold" style="background:${p.surface}; color:${p.ink};">${mo.author.slice(0,2).toUpperCase()}</span>
+                </span>
+                <span class="text-xs mt-1 truncate max-w-[56px]">${mo.author.split(' ')[0]}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div>${listHTML}</div>
+        </div>
+
+        <!-- Active Conversation -->
+        <div class="${compact ? '' : 'lg:col-span-8'} r-card border flex flex-col justify-between" style="background:${p.surface}; border-color:${p.border}; min-height:430px;">
+          <!-- Chat Header -->
+          <div class="p-3.5 border-b flex flex-wrap items-center justify-between gap-2" style="border-color:${p.border};">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold">${active.name}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full font-medium" style="background:${p.elevated}; color:${p.muted};">${active.vibe}</span>
+              </div>
+              <p class="text-xs mt-0.5" style="color:${p.muted};">${active.handle} · ${state.onlineStatus ? 'Online now' : 'Online status hidden'}</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <label class="flex items-center gap-1 px-2.5 py-1 rounded-full border" style="border-color:${p.border};">
+                <span>Vanish:</span>
+                <select onchange="setVanish(this.value)" class="bg-transparent font-semibold">
+                  <option value="off" ${state.vanishMode==='off'?'selected':''} style="color:#000;">Off</option>
+                  <option value="30s" ${state.vanishMode==='30s'?'selected':''} style="color:#000;">30s</option>
+                  <option value="1m" ${state.vanishMode==='1m'?'selected':''} style="color:#000;">1m</option>
+                  <option value="24h" ${state.vanishMode==='24h'?'selected':''} style="color:#000;">24h</option>
+                </select>
+              </label>
+              <button onclick="setScreen('camera')" class="r-btn px-2.5 py-1 font-bold" style="background:#D4FC53; color:#141414;">+ Drop</button>
+            </div>
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="chat-scroll" class="p-4 flex-1 overflow-y-auto" style="max-height:320px;">
+            ${msgsHTML}
+            <div id="typing-row" class="hidden text-xs italic mt-2" style="color:${p.muted};">${active.name.split(' ')[0]} is typing...</div>
+          </div>
+
+          <!-- Message Composer -->
+          <form onsubmit="sendChatMessage(event)" class="p-3 border-t flex items-center gap-2" style="border-color:${p.border};">
+            <button type="button" onclick="setScreen('camera')" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold" style="background:${p.elevated};" aria-label="Open FrenCam">📷</button>
+            <input id="chat-input" type="text" placeholder="Message ${active.name.split(' ')[0]}... ${state.vanishMode !== 'off' ? '(Vanish ' + state.vanishMode + ')' : ''}"
+              class="flex-1 rounded-full px-3.5 py-2 text-xs border bg-transparent" style="border-color:${p.border}; color:${p.ink};" />
+            <button type="submit" class="r-btn px-4 py-2 text-xs font-bold shrink-0" style="background:#D4FC53; color:#141414;">Send</button>
+          </form>
+        </div>
+      </div>`;
+    }
+
+    function renderCameraScreen(p) {
+      return `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full">
+        <div class="lg:col-span-7 r-card p-4 border flex flex-col items-center" style="background:${p.surface}; border-color:${p.border};">
+          <div class="w-full flex items-center justify-between mb-3 text-xs">
+            <span class="font-bold text-sm">FrenCam — Spontaneous Capture</span>
+            <span class="px-2.5 py-1 rounded-full font-medium" style="background:${p.elevated}; color:${p.muted};">Lens: ${state.camFacing.toUpperCase()} · Filter: ${state.camFilter}</span>
+          </div>
+          <div class="relative w-full max-w-md rounded-2xl overflow-hidden border" style="border-color:${p.border};">
+            <canvas id="frencam-canvas" width="480" height="340" class="w-full block"></canvas>
+          </div>
+          <!-- Camera Shutter & Lens Controls -->
+          <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4 text-xs">
+            <button onclick="flipCam()" class="r-btn px-3 py-1.5 border font-semibold" style="border-color:${p.border};">Flip Lens</button>
+            <button onclick="captureToDrop('view_once')" class="px-5 py-2 rounded-full font-bold text-xs shadow" style="background:#D4FC53; color:#141414;">● Capture & Send Drop</button>
+            <button onclick="postCapturedMoment()" class="r-btn px-3.5 py-1.5 font-semibold" style="background:#7856FF; color:#FFFFFF;">+ Inner Circle Moment</button>
+            <label class="r-btn px-3 py-1.5 border font-semibold cursor-pointer" style="border-color:${p.border};">
+              Upload Fallback
+              <input type="file" accept="image/*" class="hidden" onchange="showToast('Selected local file via fallback picker!')" />
+            </label>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 r-card p-4 border space-y-4 text-xs" style="background:${p.surface}; border-color:${p.border};">
+          <h3 class="text-sm font-bold">Overlay & Privacy Controls</h3>
+          <div>
+            <label class="block font-semibold mb-1">Caption Overlay</label>
+            <input type="text" value="${escapeHTML(state.camCaption)}" oninput="state.camCaption=this.value; drawCamCanvas();"
+              class="w-full rounded-xl px-3 py-2 border bg-transparent" style="border-color:${p.border}; color:${p.ink};" />
+          </div>
+          <div>
+            <span class="block font-semibold mb-1.5">Color Filter Presets</span>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${['original','golden','mono','dusk'].map(f => `
+                <button onclick="state.camFilter='${f}'; renderApp();" class="py-1.5 rounded-lg border font-semibold capitalize"
+                  style="border-color:${state.camFilter===f ? '#D4FC53' : p.border}; background:${state.camFilter===f ? '#D4FC53' : p.elevated}; color:${state.camFilter===f ? '#141414' : p.ink};">${f}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div>
+            <span class="block font-semibold mb-1.5">Stamp Sticker</span>
+            <div class="flex gap-2">
+              ${['⚡','🔥','☕','✨','💚'].map(st => `
+                <button onclick="state.camSticker='${st}'; drawCamCanvas();" class="w-9 h-9 rounded-lg border text-base"
+                  style="border-color:${state.camSticker===st ? '#D4FC53' : p.border}; background:${p.elevated};">${st}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="p-3 rounded-xl border" style="background:${p.elevated}; border-color:${p.border};">
+            <p class="font-bold">Permission & Safety Design</p>
+            <p class="mt-1 leading-relaxed" style="color:${p.muted};">FrenCam never requests camera or mic access on app launch — only when you open FrenCam. EXIF GPS coordinates are stripped on client canvas prior to upload, and recipients cannot auto-save Drops to Memz.</p>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function renderMomentsScreen(p) {
+      const m = state.moments[state.momentIdx];
+      return `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full">
+        <div class="lg:col-span-5 r-card p-4 border space-y-2.5" style="background:${p.surface}; border-color:${p.border};">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Moments (24h Ephemeral)</h2>
+            <span class="text-xs px-2 py-0.5 rounded-full font-semibold" style="background:#7856FF; color:#FFF;">★ Inner Circle Ready</span>
+          </div>
+          <p class="text-xs" style="color:${p.muted};">Chronological updates from real frens. Zero public view counts or algorithmic ranking.</p>
+          <div class="space-y-2 pt-1">
+            ${state.moments.map((item, i) => `
+              <button onclick="state.momentIdx=${i}; renderApp();" class="w-full text-left p-3 r-card border flex items-center justify-between"
+                style="background:${i===state.momentIdx ? p.elevated : 'transparent'}; border-color:${i===state.momentIdx ? (item.audience==='Inner Circle'?'#7856FF':'#D4FC53') : p.border};">
+                <div class="flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-full p-0.5 flex items-center justify-center" style="background:${item.audience==='Inner Circle'?'#7856FF':'#D4FC53'};">
+                    <span class="w-full h-full rounded-full flex items-center justify-center text-xs font-bold" style="background:${p.surface};">${item.author.slice(0,2).toUpperCase()}</span>
+                  </span>
+                  <div>
+                    <p class="text-xs font-bold">${item.author}</p>
+                    <p class="text-xs" style="color:${p.muted};">${item.timeAgo} · ${item.audience}</p>
+                  </div>
+                </div>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:${item.audience==='Inner Circle'?'#7856FF':p.elevated}; color:${item.audience==='Inner Circle'?'#FFF':p.ink};">${item.audience==='Inner Circle'?'★ Close':'Frens'}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 r-card p-4 border flex flex-col justify-between" style="background:#141414; color:#FFFFFF; border-color:#2C2C34;">
+          <!-- Progress Bars -->
+          <div>
+            <div class="grid grid-cols-3 gap-1.5 mb-3">
+              ${state.moments.map((_, i) => `<div class="h-1 rounded-full" style="background:${i <= state.momentIdx ? '#D4FC53' : '#333'};"></div>`).join('')}
+            </div>
+            <div class="flex items-center justify-between text-xs mb-3">
+              <div>
+                <span class="font-bold">${m.author}</span>
+                <span class="ml-1.5" style="color:#A3A3A3;">${m.handle} · ${m.timeAgo}</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full font-semibold" style="background:${m.audience==='Inner Circle'?'#7856FF':'#2A2A32'}; color:#FFFFFF;">${m.audience}</span>
+            </div>
+            <canvas id="moment-canvas" width="520" height="290" class="w-full rounded-xl border border-[#2C2C34] block"></canvas>
+            <p class="text-sm font-medium mt-3">${escapeHTML(m.caption)} ${m.reacted ? `<span class="ml-2 px-2 py-0.5 rounded-full text-xs" style="background:#26262E;">You reacted ${m.reacted}</span>` : ''}</p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-[#2A2A32] text-xs">
+            <div class="flex gap-1.5">
+              <button onclick="state.momentIdx=(state.momentIdx+state.moments.length-1)%state.moments.length; renderApp();" class="px-3 py-1.5 rounded-full bg-[#24242C] font-semibold">← Prev</button>
+              <button onclick="state.momentIdx=(state.momentIdx+1)%state.moments.length; renderApp();" class="px-3 py-1.5 rounded-full bg-[#24242C] font-semibold">Next →</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${['🔥','💚','😂','😍'].map(em => `<button onclick="reactMoment('${em}')" class="w-8 h-8 rounded-full bg-[#24242C] hover:scale-110 transition">${em}</button>`).join('')}
+              <button onclick="showToast('Sent private FrenChat reply to ' + state.moments[state.momentIdx].author)" class="px-3.5 py-1.5 rounded-full font-bold" style="background:#D4FC53; color:#141414;">Reply Privately</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function renderFrensScreen(p) {
+      const items = [
+        { key: 'zoe', name: 'Zoe Park', handle: '@zoe.park', mutuals: '4 mutual frens', bio: 'Analog film & campus radio' },
+        { key: 'kai', name: 'Kai Rivera', handle: '@kai.riv', mutuals: '2 mutual frens', bio: 'Climbing + synth sketches' },
+        { key: 'noah', name: 'Noah Patel', handle: '@noah.p', mutuals: '1 mutual fren', bio: 'Late night ramen critic' }
+      ];
+      return `<div class="r-card p-4 border w-full space-y-4" style="background:${p.surface}; border-color:${p.border};">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Frens — Relationship & Discovery Hub</h2>
+            <p class="text-xs mt-0.5" style="color:${p.muted};">Zero automatic contact uploads. Connect intentionally via exact @username, FrenCode QR, or FrenLink.</p>
+          </div>
+          <button onclick="openFrenCodeModal()" class="r-btn px-3.5 py-1.5 text-xs font-bold" style="background:#D4FC53; color:#141414;">My FrenCode QR</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          ${items.map(u => {
+            const st = state.friendReqStates[u.key];
+            let actionHTML = '';
+            if (st === 'received') {
+              actionHTML = `<div class="flex gap-1.5 mt-3">
+                <button onclick="state.friendReqStates['${u.key}']='friends'; renderApp(); showToast('You and ${u.name} are now Frens!');" class="r-btn flex-1 py-1.5 text-xs font-bold" style="background:#D4FC53; color:#141414;">Accept</button>
+                <button onclick="state.friendReqStates['${u.key}']='none'; renderApp();" class="r-btn px-3 py-1.5 text-xs border font-semibold" style="border-color:${p.border};">Decline</button>
+              </div>`;
+            } else if (st === 'sent') {
+              actionHTML = `<button onclick="state.friendReqStates['${u.key}']='none'; renderApp(); showToast('Canceled pending request');" class="r-btn w-full mt-3 py-1.5 text-xs border font-semibold" style="border-color:${p.border}; color:${p.muted};">Request Sent · Cancel</button>`;
+            } else if (st === 'friends') {
+              actionHTML = `<button onclick="setScreen('chats')" class="r-btn w-full mt-3 py-1.5 text-xs font-bold" style="background:#7856FF; color:#FFFFFF;">✓ Frens · Message</button>`;
+            } else {
+              actionHTML = `<button onclick="state.friendReqStates['${u.key}']='sent'; renderApp(); showToast('Friend request sent to ${u.handle}');" class="r-btn w-full mt-3 py-1.5 text-xs font-bold" style="background:${p.ink}; color:${p.canvas};">+ Add Fren</button>`;
+            }
+            return `<div class="r-card p-3.5 border flex flex-col justify-between" style="background:${p.elevated}; border-color:${p.border};">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold">${u.name}</span>
+                  <span class="text-xs" style="color:${p.muted};">${u.mutuals}</span>
+                </div>
+                <p class="text-xs font-mono mt-0.5" style="color:${p.muted};">${u.handle}</p>
+                <p class="text-xs mt-2">${u.bio}</p>
+              </div>
+              ${actionHTML}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
+    function renderProfileScreen(p) {
+      const vibes = ["Vibin'", "Lowkey", "In my era", "Touching grass", "On a mission", "Do not disturb"];
+      return `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full">
+        <div class="lg:col-span-7 r-card overflow-hidden border" style="background:${p.surface}; border-color:${p.border};">
+          <div class="h-24 p-4 flex items-end justify-between" style="background:linear-gradient(120deg, ${state.profileAccent}, #7856FF);">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold" style="background:#141414; color:#FFFFFF;">Friends-Only Profile</span>
+          </div>
+          <div class="p-4 -mt-8">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div class="w-16 h-16 rounded-2xl border-4 flex items-center justify-center font-bold text-lg"
+                style="background:#141414; color:#D4FC53; border-color:${p.surface};">AR</div>
+              <div class="flex gap-2 text-xs">
+                <button onclick="openFrenCodeModal()" class="r-btn px-3.5 py-1.5 font-bold" style="background:#D4FC53; color:#141414;">FrenCode QR</button>
+                <button onclick="copyFrenLink()" class="r-btn px-3.5 py-1.5 border font-semibold" style="border-color:${p.border};">Copy FrenLink</button>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-bold">Alex Rivera</h2>
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-bold" style="background:${state.profileAccent}; color:#141414;">${state.userVibe}</span>
+              </div>
+              <p class="text-xs font-mono mt-0.5" style="color:${p.muted};">@alex.riv · they/them · DOB & Email Hidden</p>
+              <p class="text-xs mt-2 leading-relaxed">Design student, rooftop cinema club, shooting 35mm memories without the follower-count anxiety.</p>
+            </div>
+
+            <!-- Live Vibe Selector -->
+            <div class="mt-4 pt-3 border-t text-xs" style="border-color:${p.border};">
+              <span class="font-bold block mb-2">Set Current Vibe (Opt-In · Never Inferred)</span>
+              <div class="flex flex-wrap gap-1.5">
+                ${vibes.map(v => `<button onclick="state.userVibe=&quot;${v}&quot;; renderApp();" class="px-2.5 py-1 rounded-full border font-medium"
+                  style="border-color:${state.userVibe===v ? '#D4FC53' : p.border}; background:${state.userVibe===v ? '#D4FC53' : p.elevated}; color:${state.userVibe===v ? '#141414' : p.ink};">${v}</button>`).join('')}
+              </div>
+            </div>
+
+            <!-- Accent Color Customizer -->
+            <div class="mt-3 pt-3 border-t flex items-center justify-between text-xs" style="border-color:${p.border};">
+              <span class="font-bold">Custom Profile Accent</span>
+              <div class="flex gap-2">
+                ${['#D4FC53','#7856FF','#FF704B','#38BDF8'].map(c => `<button onclick="state.profileAccent='${c}'; renderApp();" class="w-6 h-6 rounded-full border-2" style="background:${c}; border-color:${state.profileAccent===c ? p.ink : 'transparent'};" aria-label="Accent ${c}"></button>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Memz Vault & Granular Privacy Toggles -->
+        <div class="lg:col-span-5 space-y-3 text-xs">
+          <div class="r-card p-4 border" style="background:${p.surface}; border-color:${p.border};">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold">Memz — Private Vault</h3>
+              <span class="px-2 py-0.5 rounded font-mono" style="background:${p.elevated}; color:${p.muted};">Only Me · AES-256</span>
+            </div>
+            <p class="mb-3" style="color:${p.muted};">Only your own captures & Moments can be saved here — never another person's disappearing Drop.</p>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-xl p-3 border text-center" style="background:${p.elevated}; border-color:${p.border};">🎞️<p class="mt-1 font-semibold">Rooftop</p><span style="color:${p.muted};">Nov 24</span></div>
+              <div class="rounded-xl p-3 border text-center" style="background:${p.elevated}; border-color:${p.border};">☕<p class="mt-1 font-semibold">Matcha</p><span style="color:${p.muted};">Nov 21</span></div>
+              <div class="rounded-xl p-3 border text-center" style="background:${p.elevated}; border-color:${p.border};">🎸<p class="mt-1 font-semibold">Studio</p><span style="color:${p.muted};">Nov 18</span></div>
+            </div>
+          </div>
+
+          <div class="r-card p-4 border space-y-2.5" style="background:${p.surface}; border-color:${p.border};">
+            <h3 class="text-sm font-bold">Privacy Controls (Friends-First Defaults)</h3>
+            <label class="flex items-center justify-between py-1">
+              <span>Send Read Receipts</span>
+              <input type="checkbox" ${state.readReceipts?'checked':''} onchange="state.readReceipts=this.checked; renderApp();" class="accent-[#7856FF] w-4 h-4" />
+            </label>
+            <label class="flex items-center justify-between py-1">
+              <span>Share Online Presence with Frens</span>
+              <input type="checkbox" ${state.onlineStatus?'checked':''} onchange="state.onlineStatus=this.checked; renderApp();" class="accent-[#7856FF] w-4 h-4" />
+            </label>
+            <div class="flex items-center justify-between py-1">
+              <span>Push Notification Lock-Screen Preview</span>
+              <span class="px-2 py-0.5 rounded font-semibold" style="background:${p.elevated};">Hidden by Default</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function renderAuthScreen(p) {
+      return `<div class="r-card p-4 sm:p-6 border w-full max-w-4xl mx-auto" style="background:${p.surface}; border-color:${p.border};">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b text-xs" style="border-color:${p.border};">
+          <div class="flex gap-1.5">
+            ${[['landing','1. Public Landing Hero'],['signup','2. Sign Up & 18+ Gate'],['onboarding','3. 10-Step Onboarding']].map(([k,lbl]) => `
+              <button onclick="state.authSubTab='${k}'; renderApp();" class="r-btn px-3 py-1.5 font-bold border"
+                style="background:${state.authSubTab===k ? '#D4FC53' : 'transparent'}; color:${state.authSubTab===k ? '#141414' : p.ink}; border-color:${state.authSubTab===k ? '#141414' : p.border};">${lbl}</button>
+            `).join('')}
+          </div>
+          <span style="color:${p.muted};">Deliverables #9, #14 & Onboarding Flow</span>
+        </div>
+
+        ${state.authSubTab === 'landing' ? `
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center py-2">
+            <div class="md:col-span-7 space-y-3">
+              ${brandLockupHTML(p, true)}
+              <h1 class="text-3xl sm:text-4xl font-bold tracking-tight" style="letter-spacing:-0.03em;">Your people. Your vibe.</h1>
+              <p class="text-base font-semibold" style="color:#7856FF;">Chat. Capture. Connect. — Social without the pressure.</p>
+              <p class="text-xs leading-relaxed" style="color:${p.muted};">Real-time private FrenChat, spontaneous View-Once Drops, 24h Moments, and silent Inner Circles — with zero public follower counts, zero contact scraping, and privacy by default.</p>
+              <div class="flex flex-wrap gap-2.5 pt-2 text-xs">
+                <button onclick="state.authSubTab='signup'; renderApp();" class="r-btn px-5 py-2.5 font-bold" style="background:#D4FC53; color:#141414;">Get Started (18+)</button>
+                <button onclick="setScreen('chats')" class="r-btn px-5 py-2.5 border font-semibold" style="border-color:${p.border};">Sign In to Demo</button>
+              </div>
+            </div>
+            <div class="md:col-span-5 r-card p-4 border space-y-2.5 text-xs" style="background:${p.elevated}; border-color:${p.border};">
+              <div class="font-bold">Why Frens feels different:</div>
+              <div class="p-2.5 rounded-xl border" style="background:${p.surface}; border-color:${p.border};">✓ Friends-first chronological updates</div>
+              <div class="p-2.5 rounded-xl border" style="background:${p.surface}; border-color:${p.border};">✓ Server-authoritative Vanish & Drops</div>
+              <div class="p-2.5 rounded-xl border" style="background:${p.surface}; border-color:${p.border};">✓ Inner Circle with zero removal alerts</div>
+            </div>
+          </div>
+        ` : state.authSubTab === 'signup' ? `
+          <form onsubmit="validateSignupDemo(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs max-w-xl mx-auto">
+            <div class="sm:col-span-2 mb-1">
+              <h2 class="text-lg font-bold">Create your frens. account</h2>
+              <p style="color:${p.muted};">Minimum eligible launch age: 18+. Date of birth & email are never shown publicly.</p>
+            </div>
+            <label class="block"><span class="font-semibold">First Name</span><input required value="Maya" class="mt-1 w-full rounded-xl px-3 py-2 border bg-transparent" style="border-color:${p.border};" /></label>
+            <label class="block"><span class="font-semibold">Last Name</span><input required value="Chen" class="mt-1 w-full rounded-xl px-3 py-2 border bg-transparent" style="border-color:${p.border};" /></label>
+            <label class="block">
+              <span class="font-semibold">Unique @username</span>
+              <input id="reg-user" required value="maya.chen" oninput="checkLiveHandle(this.value)" class="mt-1 w-full rounded-xl px-3 py-2 border bg-transparent font-mono" style="border-color:${p.border};" />
+              <span id="handle-msg" class="block mt-1 font-medium" style="color:#7856FF;">✓ Handle format valid & available</span>
+            </label>
+            <label class="block">
+              <span class="font-semibold">Date of Birth (18+ Enforced)</span>
+              <input id="reg-dob" type="date" required value="2004-05-14" class="mt-1 w-full rounded-xl px-3 py-2 border bg-transparent" style="border-color:${p.border};" />
+            </label>
+            <label class="block sm:col-span-2"><span class="font-semibold">Email Address</span><input type="email" required value="maya@example.edu" class="mt-1 w-full rounded-xl px-3 py-2 border bg-transparent" style="border-color:${p.border};" /></label>
+            <label class="sm:col-span-2 flex items-center gap-2 pt-1">
+              <input type="checkbox" required checked class="accent-[#7856FF]" />
+              <span>I accept the Terms of Service & acknowledge the Privacy Policy.</span>
+            </label>
+            <div id="signup-feedback" class="sm:col-span-2 hidden p-2.5 rounded-xl font-semibold"></div>
+            <div class="sm:col-span-2 flex gap-2 pt-1">
+              <button type="submit" class="r-btn px-5 py-2.5 font-bold" style="background:#D4FC53; color:#141414;">Verify Eligibility & Continue →</button>
+            </div>
+          </form>
+        ` : `
+          <div class="max-w-xl mx-auto space-y-4 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">Onboarding Step ${state.onboardingStep} of 10</span>
+              <span class="font-mono" style="color:${p.muted};">${state.onboardingStep * 10}% Complete</span>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden" style="background:${p.elevated};">
+              <div class="h-full transition-all" style="width:${state.onboardingStep * 10}%; background:#D4FC53;"></div>
+            </div>
+            <div class="r-card p-4 border space-y-2" style="background:${p.elevated}; border-color:${p.border};">
+              <h3 class="text-sm font-bold">${['1. Account Created','2. Email Verified','3. Claim @username','4. Upload Avatar (Optional)','5. Display Name','6. Privacy Defaults (Pre-Set Private)','7. Pick Interests (Optional)','8. Add Frens via QR/Search (Optional)','9. Permission Primer (No Auto-Prompts)','10. Ready to Vibe!'][state.onboardingStep - 1]}</h3>
+              <p style="color:${p.muted};">Optional steps can always be skipped. Camera, microphone, and notification browser prompts are explained clearly first and never triggered without your action.</p>
+            </div>
+            <div class="flex items-center justify-between">
+              <button onclick="state.onboardingStep=Math.max(1,state.onboardingStep-1); renderApp();" class="r-btn px-3.5 py-1.5 border font-semibold" style="border-color:${p.border};">← Back</button>
+              <div class="flex gap-2">
+                <button onclick="setScreen('chats'); showToast('Skipped optional steps — welcome to Frens!');" class="r-btn px-3.5 py-1.5 border font-semibold" style="border-color:${p.border}; color:${p.muted};">Skip Optional</button>
+                <button onclick="if(state.onboardingStep<10){state.onboardingStep++; renderApp();}else{setScreen('chats');}" class="r-btn px-4 py-1.5 font-bold" style="background:#D4FC53; color:#141414;">${state.onboardingStep<10 ? 'Next Step →' : 'Launch Dashboard'}</button>
+              </div>
+            </div>
+          </div>
+        `}
+      </div>`;
+    }
+
+    function renderAdminScreen(p) {
+      return `<div class="r-card p-4 border w-full space-y-4 text-xs" style="background:${p.surface}; border-color:${p.border};">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Restricted Administration & Moderation Portal (/admin)</h2>
+            <p style="color:${p.muted};">Role-gated (Moderator / Platform Admin / Super Admin). Zero access to private E2EE conversations unless voluntarily submitted in a report.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full font-mono font-semibold" style="background:#7856FF; color:#FFFFFF;">Append-Only Audit Log Active</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="r-card p-3 border" style="background:${p.elevated}; border-color:${p.border};"><span style="color:${p.muted};">Registered Users</span><p class="text-lg font-bold mt-0.5">12,480</p></div>
+          <div class="r-card p-3 border" style="background:${p.elevated}; border-color:${p.border};"><span style="color:${p.muted};">Open Reports</span><p class="text-lg font-bold mt-0.5">${state.reports.filter(r=>r.status==='Open').length}</p></div>
+          <div class="r-card p-3 border" style="background:${p.elevated}; border-color:${p.border};"><span style="color:${p.muted};">Storage Quota</span><p class="text-lg font-bold mt-0.5">38% Free Tier</p></div>
+          <div class="r-card p-3 border" style="background:${p.elevated}; border-color:${p.border};"><span style="color:${p.muted};">Private Chat Access</span><p class="text-lg font-bold mt-0.5">0 (Blocked)</p></div>
+        </div>
+        <div class="space-y-2">
+          ${state.reports.map((r, idx) => `
+            <div class="r-card p-3 border flex flex-wrap items-center justify-between gap-2" style="background:${p.elevated}; border-color:${p.border};">
+              <div>
+                <span class="font-mono font-bold">${r.id}</span> · <span class="font-bold">${r.target}</span>
+                <p style="color:${p.muted};">${r.category} · Evidence: ${r.evidence}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full font-semibold" style="background:${p.surface};">${r.status}</span>
+                ${r.status === 'Open' ? `<button onclick="state.reports[${idx}].status='Suspended (Audit Logged)'; renderApp(); showToast('Account suspended & immutable admin_audit_logs entry recorded');" class="r-btn px-3 py-1 font-bold" style="background:#FF704B; color:#141414;">Suspend & Audit</button>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+    }
+
+    /* =======================================================================
+       BRAND LAB & WIREFRAMES VIEWS
+       ======================================================================= */
+    function renderBrandLab(p) {
+      const concepts = [
+        [1, 'Concept 1: Kinetic Overlap', 'Interconnected 45° rounded chat pebbles with negative-space spark.'],
+        [2, 'Concept 2: Pip Capsule', 'Friendly geometric friend mascot — iconic from 16px favicon to app icon.'],
+        [3, 'Concept 3: The Bond f.', 'Continuous ribbon lowercase f + signature Electric Lime period.']
+      ];
+      return `<div class="w-full max-w-6xl space-y-5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-lg font-bold">Deliverables #9, #10 & #11 — Logo Concepts, Visual Concepts & Contrast</h1>
+            <p style="color:${p.muted};">Select any logo below or click Replay Entrance to preview the single-shot startup animation.</p>
+          </div>
+          <button onclick="renderApp(true)" class="r-btn px-4 py-2 font-bold" style="background:#D4FC53; color:#141414;">↻ Replay Entrance Animation</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          ${concepts.map(([num, title, desc]) => `
+            <div class="r-card p-4 border space-y-3 logo-entrance" style="background:${p.surface}; border-color:${state.logoConcept===num ? '#D4FC53' : p.border};">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm">${title}</span>
+                <button onclick="setLogoConcept(${num})" class="r-btn px-2.5 py-1 font-bold" style="background:${state.logoConcept===num ? '#D4FC53' : p.elevated}; color:${state.logoConcept===num ? '#141414' : p.ink};">${state.logoConcept===num ? 'Selected' : 'Use'}</button>
+              </div>
+              <p style="color:${p.muted};">${desc}</p>
+              <div class="grid grid-cols-4 gap-2 items-center pt-1">
+                <div class="p-3 rounded-xl flex flex-col items-center gap-1" style="background:#141414; color:#FFF;">
+                  ${getLogoSVG(num, 38, false, true)}
+                  <span>Dark</span>
+                </div>
+                <div class="p-3 rounded-xl flex flex-col items-center gap-1 border" style="background:#FFFFFF; color:#141414; border-color:#E5E5E5;">
+                  ${getLogoSVG(num, 38, false, false)}
+                  <span>Light</span>
+                </div>
+                <div class="p-3 rounded-xl flex flex-col items-center gap-1" style="background:#1E1E24; color:#FFF;">
+                  ${getLogoSVG(num, 38, true, true)}
+                  <span>Mono</span>
+                </div>
+                <div class="p-3 rounded-xl flex flex-col items-center justify-center gap-2" style="background:${p.elevated};">
+                  ${getLogoSVG(num, 20, false, p.dark)}
+                  <span>20px Fav</span>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Three Visual Concepts Comparison -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          ${[
+            ['A','Concept A: Crisp Tactile Studio (Recommended)','16px radii, 1px crisp hairlines, calm monochrome canvas with surgical Electric Lime primary actions.'],
+            ['B','Concept B: Soft Kinetic Bento','24px cushioned cards, warm playful rounded pills, tactile floating dock aesthetic.'],
+            ['C','Concept C: Editorial Zine Pulse','Sharp 8px architectural framing, bold Space Grotesk headers, high-contrast photo focus.']
+          ].map(([code, name, copy]) => `
+            <div class="r-card p-4 border flex flex-col justify-between gap-3" style="background:${p.surface}; border-color:${state.visualConcept===code ? '#7856FF' : p.border};">
+              <div>
+                <h3 class="text-sm font-bold">${name}</h3>
+                <p class="mt-1 leading-relaxed" style="color:${p.muted};">${copy}</p>
+              </div>
+              <button onclick="setVisualConcept('${code}')" class="r-btn py-1.5 px-3 font-bold self-start" style="background:${state.visualConcept===code ? '#7856FF' : p.elevated}; color:${state.visualConcept===code ? '#FFF' : p.ink};">${state.visualConcept===code ? 'Active Style' : 'Preview Style ' + code}</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+    }
+
+    function renderWireframes(p) {
+      const box = `border-2 border-dashed rounded-xl p-3`;
+      return `<div class="w-full max-w-6xl space-y-4 text-xs">
+        <div>
+          <h1 class="text-lg font-bold">Iteration 0 Low-Fidelity Structural Wireframes</h1>
+          <p style="color:${p.muted};">Information architecture validated prior to high-fidelity visual skinning.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="${box} space-y-2" style="border-color:${p.border}; background:${p.surface};">
+            <div class="font-mono font-bold">[WF-01] Mobile 5-Tab Shell</div>
+            <div class="p-2 border rounded" style="border-color:${p.border};">[Top Bar] frens. | Search | Bell</div>
+            <div class="p-2 border rounded" style="border-color:${p.border};">[Moments Horizontal Story Rail]</div>
+            <div class="p-6 border rounded text-center" style="border-color:${p.border};">[Virtualized Thread List / Active View]</div>
+            <div class="p-2 border rounded flex justify-between font-mono" style="border-color:${p.border};">
+              <span>Chats</span><span>Frens</span><span class="font-bold">[+CAM]</span><span>Disc</span><span>Prof</span>
+            </div>
+          </div>
+          <div class="${box} space-y-2" style="border-color:${p.border}; background:${p.surface};">
+            <div class="font-mono font-bold">[WF-02] FrenCam -> Drop Flow</div>
+            <div class="p-8 border rounded text-center" style="border-color:${p.border};">[16:9 / 9:16 Viewfinder + Fallback Picker]</div>
+            <div class="p-2 border rounded" style="border-color:${p.border};">[Overlay Tools: Text | Sticker | Crop | Filter]</div>
+            <div class="p-2 border rounded" style="border-color:${p.border};">[Policy: View Once | Timed 5s | Keep]</div>
+            <div class="p-2 border rounded font-bold" style="border-color:${p.border};">[Send To: Friend / Frenzy / Inner Circle]</div>
+          </div>
+          <div class="${box} space-y-2" style="border-color:${p.border}; background:${p.surface};">
+            <div class="font-mono font-bold">[WF-03] Desktop Multi-Column</div>
+            <div class="grid grid-cols-12 gap-1.5 h-44">
+              <div class="col-span-3 border rounded p-1.5" style="border-color:${p.border};">Rail<br/>10 Nav<br/>Theme</div>
+              <div class="col-span-4 border rounded p-1.5" style="border-color:${p.border};">Context<br/>Chats /<br/>Frens</div>
+              <div class="col-span-5 border rounded p-1.5" style="border-color:${p.border};">Primary Stage<br/>Messages +<br/>Composer</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    /* =======================================================================
+       DESKTOP MULTI-COLUMN SHELL vs MOBILE 5-TAB SHELL
+       ======================================================================= */
+    function renderDesktopShell(p, animateLogo = false) {
+      const navItems = [
+        ['chats', 'Chats', '2'],
+        ['frens', 'Friends', '1'],
+        ['moments', 'Moments', '3'],
+        ['camera', 'Camera (FrenCam)', ''],
+        ['profile', 'Inner Circle & Memz', ''],
+        ['auth', 'Auth & Onboarding', ''],
+        ['admin', 'Safety & Admin', '']
+      ];
+      let content = '';
+      if (state.activeScreen === 'chats') content = renderChatsScreen(p, false);
+      else if (state.activeScreen === 'camera') content = renderCameraScreen(p);
+      else if (state.activeScreen === 'moments') content = renderMomentsScreen(p);
+      else if (state.activeScreen === 'frens') content = renderFrensScreen(p);
+      else if (state.activeScreen === 'profile') content = renderProfileScreen(p);
+      else if (state.activeScreen === 'auth') content = renderAuthScreen(p);
+      else content = renderAdminScreen(p);
+
+      return `<div class="w-full max-w-7xl grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        <!-- Desktop Left Sidebar (Deliverable #8 & #12) -->
+        <aside class="md:col-span-3 lg:col-span-2 r-card p-3.5 border space-y-4" style="background:${p.surface}; border-color:${p.border};">
+          <div class="px-1">${brandLockupHTML(p, animateLogo)}</div>
+          <nav class="space-y-1 text-xs" aria-label="Desktop Primary Navigation">
+            ${navItems.map(([key, label, badge]) => {
+              const active = state.activeScreen === key;
+              return `<button onclick="setScreen('${key}')" class="w-full flex items-center justify-between px-3 py-2 r-btn font-semibold transition"
+                style="background:${active ? '#D4FC53' : 'transparent'}; color:${active ? '#141414' : p.ink};">
+                <span class="truncate">${label}</span>
+                ${badge ? `<span class="px-1.5 py-0.2 rounded-full text-xs font-bold" style="background:${active ? '#141414' : '#7856FF'}; color:#FFFFFF;">${badge}</span>` : ''}
+              </button>`;
+            }).join('')}
+          </nav>
+          <div class="pt-3 border-t text-xs space-y-2" style="border-color:${p.border};">
+            <div class="flex items-center justify-between">
+              <span class="font-bold truncate">@alex.riv</span>
+              <span class="px-2 py-0.5 rounded-full font-semibold" style="background:${p.elevated};">${state.userVibe}</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Primary Workspace -->
+        <section class="md:col-span-9 lg:col-span-10 min-w-0">${content}</section>
+      </div>`;
+    }
+
+    function renderMobilePhoneShell(p, animateLogo = false) {
+      let body = '';
+      if (state.activeScreen === 'chats') body = renderChatsScreen(p, true);
+      else if (state.activeScreen === 'camera') body = renderCameraScreen(p);
+      else if (state.activeScreen === 'moments') body = renderMomentsScreen(p);
+      else if (state.activeScreen === 'frens') body = renderFrensScreen(p);
+      else if (state.activeScreen === 'profile') body = renderProfileScreen(p);
+      else if (state.activeScreen === 'auth') body = renderAuthScreen(p);
+      else body = renderAdminScreen(p);
+
+      return `<div class="w-full max-w-[410px] rounded-[34px] border-4 overflow-hidden shadow-2xl flex flex-col"
+        style="background:${p.canvas}; border-color:#2E2E36; min-height:720px;">
+        <!-- Mobile Top Bar -->
+        <div class="px-4 py-3 border-b flex items-center justify-between" style="background:${p.surface}; border-color:${p.border};">
+          ${brandLockupHTML(p, animateLogo)}
+          <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold" style="background:${p.elevated};">${state.userVibe}</span>
+        </div>
+
+        <!-- Mobile Scroll Body -->
+        <div class="p-3 flex-1 overflow-y-auto">${body}</div>
+
+        <!-- 5-Tab Bottom Navigation Bar with Central Elevated Camera Button -->
+        <nav class="px-3 py-2.5 border-t grid grid-cols-5 items-center text-center text-xs"
+          style="background:${p.surface}; border-color:${p.border};" aria-label="Mobile 5-Tab Navigation">
+          <button onclick="setScreen('chats')" class="flex flex-col items-center gap-0.5 font-semibold" style="color:${state.activeScreen==='chats' ? (p.dark?'#D4FC53':'#7856FF') : p.muted};">
+            <span>💬</span><span>Chats</span>
+          </button>
+          <button onclick="setScreen('frens')" class="flex flex-col items-center gap-0.5 font-semibold" style="color:${state.activeScreen==='frens' ? (p.dark?'#D4FC53':'#7856FF') : p.muted};">
+            <span>🤝</span><span>Frens</span>
+          </button>
+          <div class="flex justify-center -mt-5">
+            <button onclick="setScreen('camera')" class="w-13 h-13 px-3.5 py-2.5 rounded-full font-bold shadow-lg border-2"
+              style="background:#D4FC53; color:#141414; border-color:${p.surface};" aria-label="Open Camera">📷</button>
+          </div>
+          <button onclick="setScreen('moments')" class="flex flex-col items-center gap-0.5 font-semibold" style="color:${state.activeScreen==='moments' ? (p.dark?'#D4FC53':'#7856FF') : p.muted};">
+            <span>✨</span><span>Discover</span>
+          </button>
+          <button onclick="setScreen('profile')" class="flex flex-col items-center gap-0.5 font-semibold" style="color:${state.activeScreen==='profile' ? (p.dark?'#D4FC53':'#7856FF') : p.muted};">
+            <span>👤</span><span>Profile</span>
+          </button>
+        </nav>
+      </div>`;
+    }
+
+    /* =======================================================================
+       CANVAS ARTWORK (CSP-Safe Realistic Photography & Branded QR)
+       ======================================================================= */
+    function drawCamCanvas() {
+      const c = document.getElementById('frencam-canvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const w = c.width, h = c.height;
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      if (state.camFilter === 'golden') { grad.addColorStop(0, '#FF8A5B'); grad.addColorStop(1, '#2D1E2F'); }
+      else if (state.camFilter === 'mono') { grad.addColorStop(0, '#525252'); grad.addColorStop(1, '#121212'); }
+      else if (state.camFilter === 'dusk') { grad.addColorStop(0, '#7856FF'); grad.addColorStop(1, '#141414'); }
+      else { grad.addColorStop(0, '#2A4759'); grad.addColorStop(0.55, '#F07B3F'); grad.addColorStop(1, '#1A1A24'); }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Sun / bokeh lights
+      ctx.fillStyle = state.camFilter === 'mono' ? 'rgba(255,255,255,0.22)' : 'rgba(212,252,83,0.28)';
+      ctx.beginPath(); ctx.arc(w * 0.76, h * 0.28, 54, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.beginPath(); ctx.arc(w * 0.25, h * 0.36, 32, 0, Math.PI * 2); ctx.fill();
+
+      // City / rooftop silhouette
+      ctx.fillStyle = 'rgba(20,20,24,0.78)';
+      ctx.fillRect(0, h * 0.68, w, h * 0.32);
+      ctx.fillRect(40, h * 0.52, 75, h * 0.2);
+      ctx.fillRect(145, h * 0.46, 92, h * 0.25);
+      ctx.fillRect(310, h * 0.55, 110, h * 0.16);
+
+      // Sticker
+      ctx.font = '34px sans-serif';
+      ctx.fillText(state.camSticker, w - 64, 54);
+
+      // Caption bar
+      if (state.camCaption) {
+        ctx.fillStyle = 'rgba(20,20,20,0.72)';
+        ctx.fillRect(0, h - 54, w, 54);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '600 14px sans-serif';
+        ctx.fillText(state.camCaption.slice(0, 46), 18, h - 22);
+      }
+    }
+
+    function drawMomentCanvas() {
+      const c = document.getElementById('moment-canvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const m = state.moments[state.momentIdx];
+      const g = ctx.createLinearGradient(0, 0, c.width, c.height);
+      if (m.scene === 'coffee') { g.addColorStop(0, '#3E2723'); g.addColorStop(1, '#D4A373'); }
+      else if (m.scene === 'vinyl') { g.addColorStop(0, '#1E1B4B'); g.addColorStop(1, '#7856FF'); }
+      else { g.addColorStop(0, '#1B4332'); g.addColorStop(1, '#74C69D'); }
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.beginPath(); ctx.arc(260, 145, 76, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#141414';
+      ctx.beginPath(); ctx.arc(260, 145, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#D4FC53';
+      ctx.font = '700 13px monospace';
+      ctx.fillText('24H MOMENT · EXPIRES AUTOMATICALLY', 18, 28);
+    }
+
+    /* =======================================================================
+       INTERACTIVE ACTIONS (Messages, Drops, QR, Validation)
+       ======================================================================= */
+    function escapeHTML(str) {
+      return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function sendChatMessage(e) {
+      e.preventDefault();
+      const inp = document.getElementById('chat-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      const chat = state.chats[state.activeChatId];
+      const msgObj = {
+        id: 'u_' + Date.now(),
+        from: 'me',
+        text: val,
+        time: 'Just now',
+        status: 'Sending...',
+        vanishSec: state.vanishMode === 'off' ? 0 : (state.vanishMode === '30s' ? 30 : 60),
+        reactions: []
+      };
+      chat.messages.push(msgObj);
+      inp.value = '';
+      renderApp();
+
+      setTimeout(() => { msgObj.status = 'Sent'; renderApp(); }, 300);
+      setTimeout(() => {
+        msgObj.status = 'Read';
+        const tr = document.getElementById('typing-row');
+        if (tr) tr.classList.remove('hidden');
+      }, 750);
+      setTimeout(() => {
+        chat.messages.push({
+          id: 'r_' + Date.now(),
+          from: 'them',
+          text: 'Got it! Love how snappy FrenChat feels ⚡',
+          time: 'Just now',
+          reactions: []
+        });
+        renderApp();
+      }, 1650);
+    }
+
+    function toggleReaction(msgId, emoji) {
+      const chat = state.chats[state.activeChatId];
+      const m = chat.messages.find(x => x.id === msgId);
+      if (!m) return;
+      const idx = m.reactions.indexOf(emoji);
+      if (idx >= 0) m.reactions.splice(idx, 1);
+      else m.reactions.push(emoji);
+      renderApp();
+    }
+
+    function openDropModal(msgId) {
+      const chat = state.chats[state.activeChatId];
+      const m = chat.messages.find(x => x.id === msgId);
+      if (!m || m.dropState !== 'unopened') return;
+      m.dropState = 'opened';
+
+      let rem = 5;
+      const bd = document.getElementById('modal-backdrop');
+      const box = document.getElementById('modal-box');
+      bd.classList.remove('hidden');
+
+      function paintModal() {
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-xs mb-3">
+            <span class="font-bold px-2.5 py-1 rounded-full" style="background:#FF704B; color:#141414;">View-Once Drop · ${rem}s remaining</span>
+            <button onclick="closeModal()" class="px-2.5 py-1 rounded-lg bg-[#2B2B33]">Close</button>
+          </div>
+          <div class="rounded-xl p-8 text-center space-y-2" style="background:linear-gradient(135deg,#2B1E3E,#F07B3F);">
+            <div class="text-3xl">📸✨</div>
+            <p class="text-sm font-bold text-white">${escapeHTML(m.caption)}</p>
+            <p class="text-xs text-white/80">Short-lived 60s signed URL · Auto-expires on close</p>
+          </div>
+          <p class="text-xs mt-3" style="color:#A3A3A3;">Safety transparency: Server access expires permanently once closed, though external cameras or OS screenshots cannot be prevented on all devices.</p>
+        `;
+      }
+      paintModal();
+      clearInterval(dropTimerInterval);
+      dropTimerInterval = setInterval(() => {
+        rem--;
+        if (rem <= 0) { closeModal(); }
+        else paintModal();
+      }, 1000);
+    }
+
+    function openFrenCodeModal() {
+      const bd = document.getElementById('modal-backdrop');
+      const box = document.getElementById('modal-box');
+      bd.classList.remove('hidden');
+      // Deterministic visual QR matrix seeded by inviteToken
+      let cells = '';
+      for (let r = 0; r < 11; r++) {
+        for (let c = 0; c < 11; c++) {
+          const finder = (r < 3 && c < 3) || (r < 3 && c > 7) || (r > 7 && c < 3);
+          const hash = (state.inviteToken.charCodeAt((r * 11 + c) % state.inviteToken.length) + r * 7 + c * 13) % 3 === 0;
+          if (finder || hash) {
+            cells += `<rect x="${c * 10 + 10}" y="${r * 10 + 10}" width="8.5" height="8.5" rx="2" fill="#141414"/>`;
+          }
+        }
+      }
+      box.innerHTML = `
+        <div class="flex items-center justify-between text-xs mb-3">
+          <span class="font-bold text-sm">FrenCode — Revocable QR Invite</span>
+          <button onclick="closeModal()" class="px-2.5 py-1 rounded-lg bg-[#2B2B33]">Done</button>
+        </div>
+        <div class="rounded-2xl p-5 flex flex-col items-center" style="background:#D4FC53; color:#141414;">
+          <svg width="140" height="140" viewBox="0 0 130 130" class="rounded-xl bg-white p-2">${cells}</svg>
+          <p class="font-bold text-sm mt-3">@alex.riv</p>
+          <p class="font-mono text-xs mt-0.5">Token: ${state.inviteToken}</p>
+        </div>
+        <p class="text-xs mt-3" style="color:#A3A3A3;">Encodes only a revocable invite identifier — never your email address or session token.</p>
+        <div class="flex gap-2 mt-3 text-xs">
+          <button onclick="rotateInviteCode()" class="r-btn flex-1 py-2 font-bold" style="background:#7856FF; color:#FFFFFF;">↻ Rotate / Revoke Token</button>
+          <button onclick="copyFrenLink(); closeModal();" class="r-btn px-4 py-2 font-bold" style="background:#D4FC53; color:#141414;">Share Link</button>
+        </div>
+      `;
+    }
+
+    function rotateInviteCode() {
+      state.inviteToken = 'frn_' + Math.random().toString(36).slice(2, 10);
+      openFrenCodeModal();
+      showToast('Previous FrenCode revoked & new token generated!');
+    }
+
+    function copyFrenLink() {
+      showToast('Copied: frens.example/u/alex.riv?i=' + state.inviteToken);
+    }
+
+    function closeModal() {
+      clearInterval(dropTimerInterval);
+      document.getElementById('modal-backdrop').classList.add('hidden');
+      renderApp();
+    }
+
+    function captureToDrop() {
+      state.chats.maya.messages.push({
+        id: 'd_' + Date.now(),
+        from: 'me',
+        kind: 'drop',
+        caption: state.camCaption || 'FrenCam Instant Drop',
+        dropState: 'unopened',
+        time: 'Just now'
+      });
+      state.activeChatId = 'maya';
+      setScreen('chats');
+      showToast('Sent View-Once Drop to @maya.chen!');
+    }
+
+    function postCapturedMoment() {
+      state.moments.unshift({
+        author: 'Alex Rivera (You)',
+        handle: '@alex.riv',
+        audience: 'Inner Circle',
+        timeAgo: 'Just now',
+        caption: state.camCaption || 'Spontaneous FrenCam Moment',
+        scene: 'vinyl',
+        reacted: ''
+      });
+      state.momentIdx = 0;
+      setScreen('moments');
+      showToast('Posted 24h Moment to your Inner Circle!');
+    }
+
+    function checkLiveHandle(val) {
+      const el = document.getElementById('handle-msg');
+      const clean = val.trim().toLowerCase();
+      const reserved = ['admin', 'support', 'frens', 'root', 'system', 'moderator'];
+      if (reserved.includes(clean)) {
+        el.textContent = '✕ Reserved system handle — protected against impersonation';
+        el.style.color = '#FF704B';
+      } else if (!/^[a-z0-9._]{3,24}$/.test(clean)) {
+        el.textContent = '✕ Use 3–24 letters, numbers, dots, or underscores';
+        el.style.color = '#FF704B';
+      } else {
+        el.textContent = '✓ @' + clean + ' is available';
+        el.style.color = '#7856FF';
+      }
+    }
+
+    function validateSignupDemo(e) {
+      e.preventDefault();
+      const dob = new Date(document.getElementById('reg-dob').value);
+      const handle = document.getElementById('reg-user').value.trim().toLowerCase();
+      const box = document.getElementById('signup-feedback');
+      box.classList.remove('hidden');
+      const ageMs = Date.now() - dob.getTime();
+      const ageYears = ageMs / (365.25 * 24 * 3600 * 1000);
+      if (['admin','support','frens'].includes(handle)) {
+        box.style.background = '#FF704B'; box.style.color = '#141414';
+        box.textContent = 'Blocked: Username is reserved.';
+        return;
+      }
+      if (isNaN(ageYears) || ageYears < 18) {
+        box.style.background = '#FF704B'; box.style.color = '#141414';
+        box.textContent = 'AUTH_AGE_INELIGIBLE: MVP launch policy requires users to be 18 or older.';
+        return;
+      }
+      state.authSubTab = 'onboarding';
+      renderApp();
+      showToast('18+ eligibility verified — starting progressive onboarding!');
+    }
+
+    function reactMoment(em) {
+      state.moments[state.momentIdx].reacted = em;
+      renderApp();
+      showToast('Reacted ' + em + ' to Moment');
+    }
+
+    function flipCam() { state.camFacing = state.camFacing === 'rear' ? 'front' : 'rear'; renderApp(); }
+    function selectChat(id) { state.activeChatId = id; state.chats[id].unread = 0; renderApp(); }
+    function setVanish(v) { state.vanishMode = v; renderApp(); showToast('Vanish timer set to ' + v); }
+    function openMomentAt(i) { state.momentIdx = i; setScreen('moments'); }
+    function setViewport(v) { state.viewport = v; renderApp(true); }
+    function setLogoConcept(n) { state.logoConcept = n; document.getElementById('sel-logo').value = String(n); renderApp(true); }
+    function setVisualConcept(c) {
+      state.visualConcept = c;
+      document.getElementById('sel-concept').value = c;
+      const root = document.getElementById('studio-root');
+      root.classList.remove('concept-A', 'concept-B', 'concept-C');
+      root.classList.add('concept-' + c);
+      renderApp();
+    }
+    function setThemeMode(m) {
+      state.themeMode = m;
+      localStorage.setItem('frens_proto_theme', m);
+      renderApp();
+    }
+    function setScreen(s) {
+      state.activeScreen = s;
+      if (state.viewport === 'brand' || state.viewport === 'wireframes') state.viewport = 'desktop';
+      renderApp();
+    }
+
+    /* =======================================================================
+       MASTER RENDER LOOP
+       ======================================================================= */
+    function renderApp(animateLogo = false) {
+      const p = palette();
+      const root = document.getElementById('studio-root');
+      root.style.background = p.canvas;
+      root.style.color = p.ink;
+
+      const strip = document.getElementById('screen-strip');
+      strip.style.background = p.surface;
+      strip.style.borderColor = p.border;
+
+      ['desktop','mobile','brand','wireframes'].forEach(vp => {
+        const b = document.getElementById('vp-' + vp);
+        b.style.background = state.viewport === vp ? '#D4FC53' : 'transparent';
+        b.style.color = state.viewport === vp ? '#141414' : '#FFFFFF';
+      });
+
+      ['light','dark','auto'].forEach(th => {
+        const b = document.getElementById('th-' + th);
+        b.style.background = state.themeMode === th ? '#7856FF' : 'transparent';
+        b.style.color = '#FFFFFF';
+      });
+
+      ['chats','camera','moments','frens','profile','auth','admin'].forEach(sc => {
+        const b = document.getElementById('scr-' + sc);
+        const active = state.activeScreen === sc && (state.viewport === 'desktop' || state.viewport === 'mobile');
+        b.style.background = active ? p.ink : 'transparent';
+        b.style.color = active ? p.canvas : p.ink;
+        b.style.borderColor = p.border;
+      });
+
+      const stage = document.getElementById('main-stage');
+      if (state.viewport === 'brand') stage.innerHTML = renderBrandLab(p);
+      else if (state.viewport === 'wireframes') stage.innerHTML = renderWireframes(p);
+      else if (state.viewport === 'mobile') stage.innerHTML = renderMobilePhoneShell(p, animateLogo);
+      else stage.innerHTML = renderDesktopShell(p, animateLogo);
+
+      requestAnimationFrame(() => {
+        drawCamCanvas();
+        drawMomentCanvas();
+      });
+    }
+
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (state.themeMode === 'auto') renderApp();
+      });
+    }
+    renderApp(true);
+  </script>
+</body>
+</html>

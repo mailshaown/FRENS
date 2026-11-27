@@ -1,0 +1,12 @@
+{
+  "name": "@frens/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prepared Expo + React Native mobile workspace sharing @frens/* domain packages",
+  "dependencies": {
+    "@frens/security": "workspace:*",
+    "@frens/types": "workspace:*",
+    "@frens/ui": "workspace:*",
+    "@frens/utils": "workspace:*"
+  }
+}

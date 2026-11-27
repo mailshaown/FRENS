@@ -1,0 +1,21 @@
+{
+  "name": "frens-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Frens (frens.) — Friendship-first real-time messaging & social platform",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:local": "node --no-warnings apps/web/server/main.ts",
+    "build": "turbo run build",
+    "lint": "eslint apps/web/public/app/client.js apps/web/public/sw.js eslint.config.mjs",
+    "format:check": "prettier --check \"packages/**/*.ts\" \"apps/web/server/**/*.ts\" \"docs/**/*.md\"",
+    "test:unit": "node --no-warnings --test tests/unit/*.test.ts",
+    "test:integration": "node --no-warnings --test tests/integration/*.test.ts",
+    "test:e2e": "PYTHONUNBUFFERED=1 PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright python3 tests/e2e/run_e2e_suite.py",
+    "test": "npm run test:unit && npm run test:integration"
+  }
+}

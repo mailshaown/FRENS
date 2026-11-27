@@ -1,0 +1,19 @@
+{
+  "name": "Frens — Your people. Your vibe.",
+  "short_name": "frens.",
+  "description": "Friendship-first private messaging, camera Drops, and 24h Moments without popularity pressure.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#141414",
+  "theme_color": "#141414",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
