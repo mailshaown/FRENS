@@ -15,19 +15,19 @@
 
 ## 2. Default Privacy Matrix (New Accounts)
 
-| Setting | Default Value | User-Configurable Options | Enforcement Layer |
-|---|---|---|---|
-| **Profile Visibility** | `Friends Only` | `Public`, `Friends Only`, `Only Me` (minimal card) | `profiles` DTO projection + RLS |
-| **Friend List Visibility** | `Friends Only` | `Friends Only`, `Mutuals Only`, `Only Me` | `friendships` RLS |
-| **Moments Default Audience** | `All Friends` | `All Friends`, `Inner Circle`, `Selected Friends`, `Only Me`, `Public` (opt-in) | `moments` RLS |
-| **Who Can Send Friend Requests** | `Everyone` (via exact `@username` / `FrenCode`) | `Everyone`, `Friends of Friends`, `FrenCode / Link Only`, `No One` | `friend_requests` INSERT policy |
-| **Who Can Message Me** | `Friends Only` | `Friends Only`, `No One` (pause DMs) | `conversations` / `messages` RLS |
-| **Online Status (`Presence`)** | `Friends Only` (On) | `On`, `Off` (reciprocal: disabling hides others' online status too) | Realtime Presence channel guard |
-| **Last Active Timestamp** | `Off` | `On`, `Off` | `profiles` / Presence serializer |
-| **Read Receipts** | `On` | `On`, `Off` | `message_receipts` serializer |
-| **Typing Indicators** | `On` | `On`, `Off` | Composer Broadcast suppression |
-| **Public Search Discoverability** | `Off` (exact `@username` only) | `On` (appear in Discover), `Off` | Search RPC filter |
-| **Push Notification Previews** | `Hidden` (*"New message on Frens"*) | `Hidden`, `Sender Name Only`, `Full Preview` | Push Edge Function formatter |
+| Setting                           | Default Value                                   | User-Configurable Options                                                       | Enforcement Layer                |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------- |
+| **Profile Visibility**            | `Friends Only`                                  | `Public`, `Friends Only`, `Only Me` (minimal card)                              | `profiles` DTO projection + RLS  |
+| **Friend List Visibility**        | `Friends Only`                                  | `Friends Only`, `Mutuals Only`, `Only Me`                                       | `friendships` RLS                |
+| **Moments Default Audience**      | `All Friends`                                   | `All Friends`, `Inner Circle`, `Selected Friends`, `Only Me`, `Public` (opt-in) | `moments` RLS                    |
+| **Who Can Send Friend Requests**  | `Everyone` (via exact `@username` / `FrenCode`) | `Everyone`, `Friends of Friends`, `FrenCode / Link Only`, `No One`              | `friend_requests` INSERT policy  |
+| **Who Can Message Me**            | `Friends Only`                                  | `Friends Only`, `No One` (pause DMs)                                            | `conversations` / `messages` RLS |
+| **Online Status (`Presence`)**    | `Friends Only` (On)                             | `On`, `Off` (reciprocal: disabling hides others' online status too)             | Realtime Presence channel guard  |
+| **Last Active Timestamp**         | `Off`                                           | `On`, `Off`                                                                     | `profiles` / Presence serializer |
+| **Read Receipts**                 | `On`                                            | `On`, `Off`                                                                     | `message_receipts` serializer    |
+| **Typing Indicators**             | `On`                                            | `On`, `Off`                                                                     | Composer Broadcast suppression   |
+| **Public Search Discoverability** | `Off` (exact `@username` only)                  | `On` (appear in Discover), `Off`                                                | Search RPC filter                |
+| **Push Notification Previews**    | `Hidden` (_"New message on Frens"_)             | `Hidden`, `Sender Name Only`, `Full Preview`                                    | Push Edge Function formatter     |
 
 ---
 
@@ -35,18 +35,19 @@
 
 Clear, deterministic rules govern when timers begin:
 
-| Feature | Option | Timer Start Trigger | Server Behavior at Expiration |
-|---|---|---|---|
-| **Drop** | `View Once` | Recipient invokes `open_drop()` (`opened_at`) | Status immediately becomes `opened` -> `expired` on close or +60s ceiling; signed URL invalidated; blob queued for deletion. Unopened Drops expire after 7 days. |
-| **Drop** | `Timed (1–15s)` | Media decoded & displayed (`opened_at`) | Client closes viewer at `N` seconds; server marks `expired` at `opened_at + N seconds + 5s grace`. |
-| **Vanish** | `30s`, `1m`, `5m` | First `read_at` receipt by recipient (`expires_at = read_at + duration`, with 7-day unopened max TTL) | PostgreSQL RLS hides row the millisecond `now() >= expires_at`; `pg_cron` purges DB row & Storage asset within 60s. |
-| **Vanish** | `1h`, `24h`, `7d` | Message `created_at` (`expires_at = created_at + duration`) | Same synchronous RLS read-cutoff + `pg_cron` hard purge. |
-| **Moments** | `24 Hours` | Moment `created_at` (`expires_at = created_at + 24 hours`) | Inaccessible to all viewers at +24h; asset purged unless owner explicitly saved to **Memz** (`memories`). |
+| Feature     | Option            | Timer Start Trigger                                                                                   | Server Behavior at Expiration                                                                                                                                    |
+| ----------- | ----------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Drop**    | `View Once`       | Recipient invokes `open_drop()` (`opened_at`)                                                         | Status immediately becomes `opened` -> `expired` on close or +60s ceiling; signed URL invalidated; blob queued for deletion. Unopened Drops expire after 7 days. |
+| **Drop**    | `Timed (1–15s)`   | Media decoded & displayed (`opened_at`)                                                               | Client closes viewer at `N` seconds; server marks `expired` at `opened_at + N seconds + 5s grace`.                                                               |
+| **Vanish**  | `30s`, `1m`, `5m` | First `read_at` receipt by recipient (`expires_at = read_at + duration`, with 7-day unopened max TTL) | PostgreSQL RLS hides row the millisecond `now() >= expires_at`; `pg_cron` purges DB row & Storage asset within 60s.                                              |
+| **Vanish**  | `1h`, `24h`, `7d` | Message `created_at` (`expires_at = created_at + duration`)                                           | Same synchronous RLS read-cutoff + `pg_cron` hard purge.                                                                                                         |
+| **Moments** | `24 Hours`        | Moment `created_at` (`expires_at = created_at + 24 hours`)                                            | Inaccessible to all viewers at +24h; asset purged unless owner explicitly saved to **Memz** (`memories`).                                                        |
 
 ### Documented Ephemeral Limitations
+
 - Database point-in-time recovery (PITR) backups, if enabled on production infrastructure, may retain encrypted disk blocks for the provider's short rolling backup window (typically 7 days) before automatic rotation.
 - Recipients could take a physical photo, screenshot, or copy text while the message was legitimately visible prior to expiration.
-- **Memz Isolation:** Users can save *only their own* captured content and Moments to **Memz**. No UI or API endpoint permits saving another user's Drop or Vanish media into Memz.
+- **Memz Isolation:** Users can save _only their own_ captured content and Moments to **Memz**. No UI or API endpoint permits saving another user's Drop or Vanish media into Memz.
 
 ---
 

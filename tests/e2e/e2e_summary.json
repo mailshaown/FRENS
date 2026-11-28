@@ -1,13 +1,13 @@
 {
-  "executedAt": "2026-11-27T19:14:40Z",
-  "total": 28,
-  "passed": 28,
+  "executedAt": "2026-11-28T00:51:24Z",
+  "total": 32,
+  "passed": 32,
   "failed": 0,
   "performanceMs": {
-    "initial_load_ms": 582.9,
-    "search_query_ms": 67.3,
-    "realtime_ws_delivery_ms": 138.2,
-    "media_upload_and_render_ms": 124.5
+    "initial_load_ms": 581.2,
+    "search_query_ms": 80.0,
+    "realtime_ws_delivery_ms": 130.2,
+    "media_upload_and_render_ms": 120.8
   },
   "scenarios": [
     {
@@ -32,7 +32,7 @@
       "id": "E2E-04",
       "name": "Search for another user by @username",
       "passed": true,
-      "detail": "67.3ms"
+      "detail": "80.0ms"
     },
     {
       "id": "E2E-05",
@@ -56,13 +56,13 @@
       "id": "E2E-08",
       "name": "Exchange real-time WebSocket messages, receipts & reactions",
       "passed": true,
-      "detail": "delivery=138.2ms"
+      "detail": "delivery=130.2ms"
     },
     {
       "id": "E2E-09",
       "name": "Upload and send authenticated signed image in FrenChat",
       "passed": true,
-      "detail": "124.5ms"
+      "detail": "120.8ms"
     },
     {
       "id": "E2E-10",
@@ -169,6 +169,30 @@
     {
       "id": "E2E-28",
       "name": "Enroll TOTP 2FA, manage Active Device Sessions & configure Notification Categories",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-29",
+      "name": "Configure Profile Vibes field-level privacy & decode Gen Z expressions in Vibe Check",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-30",
+      "name": "Create Crew & SideQuest and enforce Parent Crew Lead exclusion boundary (403)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-31",
+      "name": "Enforce OP-Controlled Sharing request, destination grant approval & instant revocation",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-32",
+      "name": "Publish in The Loop, launch interactive Spark & graduate Thread to clean SideQuest",
       "passed": true,
       "detail": ""
     },

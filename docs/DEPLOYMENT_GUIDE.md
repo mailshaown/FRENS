@@ -7,12 +7,12 @@
 
 ## 1. Environment Isolation Matrix
 
-| Environment | Purpose | Frontend Target | Backend / DB Target | Data Policy |
-|---|---|---|---|---|
-| **Development (`local`)** | Feature coding, rapid UI iteration, unit tests | `localhost:3000` (`pnpm dev`) | Local Supabase CLI stack (`supabase start` via Docker) | 100% synthetic seed data (`supabase/seed.sql`) |
-| **QA (`ci / preview`)** | Automated Vitest, RLS negative suite, Playwright 22 E2E specs | Ephemeral CI server / Preview build | Ephemeral Supabase container in GitHub Actions | Ephemeral synthetic worker accounts |
-| **Staging (`staging`)** | Pre-release acceptance, PWA install check, Web Push & Realtime test | Vercel Preview / Staging project (isolated env vars) | Dedicated Staging Supabase project (Free Tier) | Synthetic staging accounts only |
-| **Production (`prod`)** | Approved public launch | Vercel Production (approved custom domain) | Dedicated Production Supabase project (isolated keys + backups) | Live user data protected by strict RLS & audit controls |
+| Environment               | Purpose                                                             | Frontend Target                                      | Backend / DB Target                                             | Data Policy                                             |
+| ------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
+| **Development (`local`)** | Feature coding, rapid UI iteration, unit tests                      | `localhost:3000` (`pnpm dev`)                        | Local Supabase CLI stack (`supabase start` via Docker)          | 100% synthetic seed data (`supabase/seed.sql`)          |
+| **QA (`ci / preview`)**   | Automated Vitest, RLS negative suite, Playwright 22 E2E specs       | Ephemeral CI server / Preview build                  | Ephemeral Supabase container in GitHub Actions                  | Ephemeral synthetic worker accounts                     |
+| **Staging (`staging`)**   | Pre-release acceptance, PWA install check, Web Push & Realtime test | Vercel Preview / Staging project (isolated env vars) | Dedicated Staging Supabase project (Free Tier)                  | Synthetic staging accounts only                         |
+| **Production (`prod`)**   | Approved public launch                                              | Vercel Production (approved custom domain)           | Dedicated Production Supabase project (isolated keys + backups) | Live user data protected by strict RLS & audit controls |
 
 Each environment uses strictly separate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `VAPID_*` keys. Cross-environment credential reuse is forbidden.
 
@@ -21,6 +21,7 @@ Each environment uses strictly separate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC
 ## 2. Database Migration & Rollback Procedures
 
 ### Applying Versioned Migrations
+
 1. Author additive, backward-compatible SQL files in `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql`.
 2. Validate locally:
    ```bash
@@ -33,6 +34,7 @@ Each environment uses strictly separate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC
    ```
 
 ### Rollback Runbook
+
 1. **Expand-and-Contract Rule:** Destructive column/table drops are split across two releases so web rollbacks remain instant without breaking active SQL queries.
 2. **Application Rollback (< 60s):** Promote previous verified deployment in Vercel (`vercel rollback`) or revert release commit on `main`.
 3. **Database Rollback:** Execute paired compensating down-migration script in `supabase/migrations/rollbacks/` and verify `admin_audit_logs` & health endpoint `/api/health`.

@@ -624,6 +624,202 @@ export class FrensDatabase {
         backup_codes_json TEXT NOT NULL DEFAULT '[]',
         updated_at TEXT NOT NULL
       );
+
+      /* =====================================================================
+         PHASE 2 TABLES — PROFILE VIBES, CREWS, SIDEQUESTS, OP-CONTROLLED
+         SHARING, THE LOOP, SPARKS, FOCUSED THREADS & VIBE CHECK
+         ===================================================================== */
+      CREATE TABLE IF NOT EXISTS profile_vibes_meta (
+        user_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+        favorite_music TEXT NOT NULL DEFAULT '',
+        hobbies TEXT NOT NULL DEFAULT '',
+        favorite_games TEXT NOT NULL DEFAULT '',
+        profile_emoji TEXT NOT NULL DEFAULT '⚡',
+        licensed_track_title TEXT NOT NULL DEFAULT '',
+        vibe_visibility TEXT NOT NULL DEFAULT 'friends' CHECK (vibe_visibility IN ('public','friends','crews','only_me')),
+        field_privacy_json TEXT NOT NULL DEFAULT '{"bio":"friends","interests":"public","music":"friends","crews":"friends"}',
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS crews (
+        id TEXT PRIMARY KEY,
+        slug TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        guidelines TEXT NOT NULL DEFAULT 'Be authentic, respect OP sharing permissions, and keep the vibe supportive.',
+        category TEXT NOT NULL DEFAULT 'Lifestyle',
+        visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private','request_to_join','public')),
+        banner_color TEXT NOT NULL DEFAULT '#7856FF',
+        created_by TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        archived_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS crew_memberships (
+        crew_id TEXT NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('crew_lead','admin','moderator','member')),
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','pending_approval','invited')),
+        invited_by TEXT REFERENCES profiles(id) ON DELETE SET NULL,
+        notifications_muted INTEGER NOT NULL DEFAULT 0,
+        joined_at TEXT NOT NULL,
+        PRIMARY KEY (crew_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS sidequests (
+        id TEXT PRIMARY KEY,
+        parent_crew_id TEXT NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+        parent_sidequest_id TEXT REFERENCES sidequests(id) ON DELETE CASCADE,
+        nesting_depth INTEGER NOT NULL DEFAULT 1 CHECK (nesting_depth BETWEEN 1 AND 4),
+        max_members INTEGER NOT NULL DEFAULT 50 CHECK (max_members BETWEEN 2 AND 500),
+        name TEXT NOT NULL,
+        purpose TEXT NOT NULL DEFAULT '',
+        quest_lead_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS sidequest_memberships (
+        sidequest_id TEXT NOT NULL REFERENCES sidequests(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('quest_lead','admin','member')),
+        status TEXT NOT NULL DEFAULT 'invited' CHECK (status IN ('active','invited')),
+        invited_by TEXT REFERENCES profiles(id) ON DELETE SET NULL,
+        notifications_muted INTEGER NOT NULL DEFAULT 0,
+        joined_at TEXT NOT NULL,
+        PRIMARY KEY (sidequest_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS scoped_posts (
+        id TEXT PRIMARY KEY,
+        author_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        scope_type TEXT NOT NULL CHECK (scope_type IN ('loop','crew','sidequest')),
+        scope_id TEXT NOT NULL DEFAULT 'loop',
+        post_kind TEXT NOT NULL DEFAULT 'text' CHECK (post_kind IN ('text','photo','video','poll','question','article')),
+        topic_slug TEXT NOT NULL DEFAULT 'general',
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL,
+        media_asset_id TEXT REFERENCES media_assets(id) ON DELETE SET NULL,
+        poll_options_json TEXT NOT NULL DEFAULT '[]',
+        visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private','friends','crew','sidequest','public')),
+        allow_public_redistribution INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS sharing_requests (
+        id TEXT PRIMARY KEY,
+        post_id TEXT NOT NULL REFERENCES scoped_posts(id) ON DELETE CASCADE,
+        op_user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        requester_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        source_type TEXT NOT NULL CHECK (source_type IN ('loop','crew','sidequest')),
+        source_id TEXT NOT NULL,
+        destination_type TEXT NOT NULL CHECK (destination_type IN ('crew','sidequest','loop_public','dm')),
+        destination_id TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined','revoked')),
+        created_at TEXT NOT NULL,
+        decided_at TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS sharing_grants (
+        id TEXT PRIMARY KEY,
+        request_id TEXT NOT NULL UNIQUE REFERENCES sharing_requests(id) ON DELETE CASCADE,
+        post_id TEXT NOT NULL REFERENCES scoped_posts(id) ON DELETE CASCADE,
+        op_user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        shared_by_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        destination_type TEXT NOT NULL CHECK (destination_type IN ('crew','sidequest','loop_public','dm')),
+        destination_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        revoked_at TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS sparks (
+        id TEXT PRIMARY KEY,
+        creator_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        origin_post_id TEXT REFERENCES scoped_posts(id) ON DELETE SET NULL,
+        origin_op_id TEXT REFERENCES profiles(id) ON DELETE SET NULL,
+        crew_id TEXT REFERENCES crews(id) ON DELETE CASCADE,
+        sidequest_id TEXT REFERENCES sidequests(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        prompt TEXT NOT NULL DEFAULT '',
+        activity_type TEXT NOT NULL DEFAULT 'discussion' CHECK (activity_type IN ('discussion','poll','hangout','activity','plan')),
+        visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private','request_to_join','public')),
+        poll_options_json TEXT NOT NULL DEFAULT '[]',
+        proposed_time TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS spark_participants (
+        spark_id TEXT NOT NULL REFERENCES sparks(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'participant' CHECK (role IN ('host','participant','external_guest')),
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','pending_host','pending_op')),
+        op_approved INTEGER NOT NULL DEFAULT 1,
+        host_approved INTEGER NOT NULL DEFAULT 1,
+        bookmarked INTEGER NOT NULL DEFAULT 0,
+        joined_at TEXT NOT NULL,
+        PRIMARY KEY (spark_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS spark_messages (
+        id TEXT PRIMARY KEY,
+        spark_id TEXT NOT NULL REFERENCES sparks(id) ON DELETE CASCADE,
+        sender_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        vote_option TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS discussion_threads (
+        id TEXT PRIMARY KEY,
+        scope_type TEXT NOT NULL CHECK (scope_type IN ('crew','sidequest','conversation')),
+        scope_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        created_by TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS thread_messages (
+        id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL REFERENCES discussion_threads(id) ON DELETE CASCADE,
+        sender_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        reply_to_id TEXT REFERENCES thread_messages(id) ON DELETE SET NULL,
+        body TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS loop_topic_preferences (
+        user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        topic_slug TEXT NOT NULL,
+        preference TEXT NOT NULL CHECK (preference IN ('more','less','not_my_vibe','muted')),
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, topic_slug)
+      );
+
+      CREATE TABLE IF NOT EXISTS vibe_check_terms (
+        slug TEXT PRIMARY KEY,
+        term TEXT NOT NULL,
+        primary_meaning TEXT NOT NULL,
+        alternate_context TEXT NOT NULL,
+        example_usage TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'Gen Z Slang',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS vibe_check_bookmarks (
+        user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        term_slug TEXT NOT NULL REFERENCES vibe_check_terms(slug) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, term_slug)
+      );
+
+      CREATE TABLE IF NOT EXISTS vibe_check_suggestions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        term TEXT NOT NULL,
+        meaning TEXT NOT NULL,
+        example_usage TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
     `);
 
     const defaultCommunities: Array<[string, string, string, string]> = [
@@ -695,6 +891,114 @@ export class FrensDatabase {
     const seedTs = '2026-11-27T00:00:00.000Z';
     for (const [slug, name, cat, desc] of defaultCommunities) {
       insComm.run(`comm_${slug}`, slug, name, cat, desc, seedTs);
+    }
+
+    const defaultVibeCheckTerms: Array<[string, string, string, string, string]> = [
+      [
+        'no-cap',
+        'No Cap',
+        'Being completely honest; no exaggeration or lie.',
+        'Derived from AAVE ("to cap" = to brag or fabricate); often used to emphasize sincerity.',
+        '"That analog film stock looks unreal in golden hour, no cap."',
+      ],
+      [
+        'bet',
+        'Bet',
+        'Enthusiastic agreement ("Sounds good", "Confirmed", "I am in").',
+        'Can also be used playfully as a challenge ("Oh really? Bet.").',
+        '"Meeting at the rooftop cinema at 8pm?" — "Bet!"',
+      ],
+      [
+        'lowkey',
+        'Lowkey',
+        'Quietly, subtly, moderately, or keeping something private/chill.',
+        'Contrast with "Highkey"; often describes a relaxed preference or low-pressure plan.',
+        '"We are keeping tonight\'s SideQuest hangout lowkey."',
+      ],
+      [
+        'highkey',
+        'Highkey',
+        'Openly, intensely, or without holding back enthusiasm.',
+        'Used when you want to emphasize strong appreciation or excitement.',
+        '"I am highkey obsessed with this new synth patch."',
+      ],
+      [
+        'rizz',
+        'Rizz',
+        'Natural charisma, charm, or effortless conversational appeal.',
+        'Shortened from "charisma"; can refer to social confidence in any setting.',
+        '"Whoever designed that zine layout has serious creative rizz."',
+      ],
+      [
+        'delulu',
+        'Delulu',
+        'Playfully unrealistic, overly optimistic, or daydreaming ("delusional").',
+        'Usually used affectionately or self-deprecatingly among friends ("delulu is the solulu").',
+        '"Thinking we can edit 400 photos before midnight is a little delulu."',
+      ],
+      [
+        'its-giving',
+        "It's Giving",
+        'Evoking a specific aesthetic, mood, or energy.',
+        'Originated in ballroom culture; followed by the vibe or era it resembles.',
+        '"This whole Crew aesthetic? It\'s giving 90s indie zine."',
+      ],
+      [
+        'ate',
+        'Ate',
+        'Executed something brilliantly; did an exceptional job ("ate and left no crumbs").',
+        'Rooted in ballroom and AAVE expressions of excellence.',
+        '"Maya completely ate with that 35mm night portrait series."',
+      ],
+      [
+        'let-him-cook',
+        'Let Him Cook',
+        'Give someone space to finish their idea, project, or creative process.',
+        'Used to defend someone experimenting with an unconventional idea.',
+        '"Wait, don\'t interrupt the synth jam — let him cook!"',
+      ],
+      [
+        'iykyk',
+        'IYKYK',
+        'Acronym for "If You Know, You Know" — an inside joke or shared experience.',
+        'Highlights shared context within a close Crew or SideQuest.',
+        '"That 2am ramen spot after the concert... IYKYK."',
+      ],
+      [
+        'main-character-energy',
+        'Main Character Energy',
+        'Living boldly, radiates confidence, and embracing the present moment.',
+        'Can be positive self-assurance or playful commentary on a dramatic moment.',
+        '"Walking into the gallery opening with full main character energy."',
+      ],
+      [
+        'touch-grass',
+        'Touch Grass',
+        'Step away from screens, go outside, and reconnect with the real world.',
+        'Used on Frens as a positive reminder to log off and enjoy offline life.',
+        '"Finished the sprint — time to close the laptop and touch grass."',
+      ],
+      [
+        'cooked',
+        'Cooked',
+        'Exhausted, overwhelmed, or in a tough spot ("I\'m cooked").',
+        'Contrast with "let them cook" (which is positive creative momentum).',
+        '"My camera battery is at 2% before the headliner, I\'m cooked."',
+      ],
+      [
+        'sus',
+        'Sus',
+        'Suspicious, questionable, or slightly off.',
+        'Popularized via multiplayer gaming; usually lighthearted.',
+        '"Clicking an unverified link outside your Crew is definitely sus."',
+      ],
+    ];
+    const insTerm = this.db.prepare(
+      `INSERT OR IGNORE INTO vibe_check_terms (slug, term, primary_meaning, alternate_context, example_usage, category, created_at)
+       VALUES (?, ?, ?, ?, ?, 'Gen Z Slang', ?)`,
+    );
+    for (const [slug, term, primary, alt, ex] of defaultVibeCheckTerms) {
+      insTerm.run(slug, term, primary, alt, ex, seedTs);
     }
   }
 
@@ -4248,5 +4552,2125 @@ export class FrensDatabase {
       friendRequestsEnabled: updated.socialEnabled,
       dropsEnabled: updated.messagesEnabled,
     };
+  }
+
+  /* =========================================================================
+     PHASE 2 — SPRINT 1: PROFILE VIBES & FIELD-LEVEL PRIVACY
+     ========================================================================= */
+  updateProfileVibes(
+    userId: string,
+    input: {
+      displayName?: string;
+      bio?: string;
+      pronouns?: string;
+      accentColor?: string;
+      vibePreset?: string;
+      vibeCustom?: string;
+      vibeExpiresInMinutes?: number | null;
+      interests?: string[];
+      favoriteMusic?: string;
+      hobbies?: string;
+      favoriteGames?: string;
+      profileEmoji?: string;
+      licensedTrackTitle?: string;
+      vibeVisibility?: 'public' | 'friends' | 'crews' | 'only_me';
+      fieldPrivacy?: Record<string, 'public' | 'friends' | 'selected_crews' | 'only_me'>;
+    },
+  ): ValidationResult<Record<string, unknown>> {
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    const vibeExpiresAt =
+      typeof input.vibeExpiresInMinutes === 'number' && input.vibeExpiresInMinutes > 0
+        ? new Date(now + input.vibeExpiresInMinutes * 60_000).toISOString()
+        : null;
+
+    this.updateProfile(userId, {
+      displayName: input.displayName,
+      bio: input.bio,
+      pronouns: input.pronouns,
+      accentColor: input.accentColor,
+      vibePreset: input.vibePreset,
+      vibeCustom: input.vibeCustom,
+      interests: input.interests,
+    });
+    if (input.vibeExpiresInMinutes !== undefined) {
+      this.db
+        .prepare(`UPDATE profiles SET vibe_expires_at = ?, updated_at = ? WHERE id = ?`)
+        .run(vibeExpiresAt, nowIso, userId);
+    }
+
+    const existing = this.db
+      .prepare(`SELECT * FROM profile_vibes_meta WHERE user_id = ?`)
+      .get(userId) as Record<string, unknown> | undefined;
+    const prevPrivacy = existing?.field_privacy_json
+      ? (JSON.parse(String(existing.field_privacy_json)) as Record<string, string>)
+      : { bio: 'friends', interests: 'public', music: 'friends', crews: 'friends' };
+    const nextPrivacy = { ...prevPrivacy, ...(input.fieldPrivacy ?? {}) };
+
+    this.db
+      .prepare(
+        `INSERT INTO profile_vibes_meta (
+           user_id, favorite_music, hobbies, favorite_games, profile_emoji,
+           licensed_track_title, vibe_visibility, field_privacy_json, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET
+           favorite_music = excluded.favorite_music,
+           hobbies = excluded.hobbies,
+           favorite_games = excluded.favorite_games,
+           profile_emoji = excluded.profile_emoji,
+           licensed_track_title = excluded.licensed_track_title,
+           vibe_visibility = excluded.vibe_visibility,
+           field_privacy_json = excluded.field_privacy_json,
+           updated_at = excluded.updated_at`,
+      )
+      .run(
+        userId,
+        (input.favoriteMusic ?? String(existing?.favorite_music ?? '')).trim().slice(0, 160),
+        (input.hobbies ?? String(existing?.hobbies ?? '')).trim().slice(0, 200),
+        (input.favoriteGames ?? String(existing?.favorite_games ?? '')).trim().slice(0, 160),
+        (input.profileEmoji ?? String(existing?.profile_emoji ?? '⚡')).trim().slice(0, 16),
+        (input.licensedTrackTitle ?? String(existing?.licensed_track_title ?? ''))
+          .trim()
+          .slice(0, 140),
+        input.vibeVisibility ?? String(existing?.vibe_visibility ?? 'friends'),
+        JSON.stringify(nextPrivacy),
+        nowIso,
+      );
+
+    const view = this.getProfileVibesForViewer(userId, userId);
+    if (!view) return { ok: false, code: 'NOT_FOUND', message: 'Profile not found.' };
+    return { ok: true, data: view };
+  }
+
+  private sharesAnyCrew(userA: string, userB: string): boolean {
+    if (!userA || !userB) return false;
+    const row = this.db
+      .prepare(
+        `SELECT 1 FROM crew_memberships cm1
+         JOIN crew_memberships cm2 ON cm2.crew_id = cm1.crew_id
+         WHERE cm1.user_id = ? AND cm1.status = 'active'
+           AND cm2.user_id = ? AND cm2.status = 'active'
+         LIMIT 1`,
+      )
+      .get(userA, userB);
+    return Boolean(row);
+  }
+
+  private isFieldAuthorized(
+    viewerId: string | null,
+    ownerId: string,
+    level: string | undefined,
+  ): boolean {
+    if (viewerId === ownerId) return true;
+    const policy = level ?? 'friends';
+    if (policy === 'public') return true;
+    if (!viewerId) return false;
+    if (policy === 'friends') return this.areFriends(viewerId, ownerId);
+    if (policy === 'selected_crews' || policy === 'crews') {
+      return this.areFriends(viewerId, ownerId) || this.sharesAnyCrew(viewerId, ownerId);
+    }
+    return false;
+  }
+
+  getProfileVibesForViewer(
+    viewerId: string | null,
+    targetIdOrUsername: string,
+  ): Record<string, unknown> | null {
+    const base = this.getProfileForViewer(viewerId, targetIdOrUsername);
+    if (!base) return null;
+    const ownerId = String(base.id);
+    const meta = this.db
+      .prepare(`SELECT * FROM profile_vibes_meta WHERE user_id = ?`)
+      .get(ownerId) as Record<string, unknown> | undefined;
+
+    const fieldPrivacy = meta?.field_privacy_json
+      ? (JSON.parse(String(meta.field_privacy_json)) as Record<string, string>)
+      : { bio: 'friends', interests: 'public', music: 'friends', crews: 'friends' };
+
+    const canSeeBio = this.isFieldAuthorized(viewerId, ownerId, fieldPrivacy.bio);
+    const canSeeInterests = this.isFieldAuthorized(viewerId, ownerId, fieldPrivacy.interests);
+    const canSeeMusic = this.isFieldAuthorized(viewerId, ownerId, fieldPrivacy.music);
+    const canSeeCrews = this.isFieldAuthorized(viewerId, ownerId, fieldPrivacy.crews);
+
+    // CRITICAL PRIVACY RULE (Section 4): NEVER expose private Crews or ANY SideQuest membership on Profile Vibes!
+    const publicCrews = canSeeCrews
+      ? (this.db
+          .prepare(
+            `SELECT c.id, c.slug, c.name, c.category, c.visibility
+             FROM crew_memberships cm
+             JOIN crews c ON c.id = cm.crew_id
+             WHERE cm.user_id = ? AND cm.status = 'active'
+               AND c.visibility = 'public' AND c.archived_at IS NULL`,
+          )
+          .all(ownerId) as Array<Record<string, unknown>>)
+      : [];
+
+    return {
+      ...base,
+      bio: canSeeBio ? base.bio : '',
+      interests: canSeeInterests ? base.interests : [],
+      favoriteMusic: canSeeMusic ? String(meta?.favorite_music ?? '') : '',
+      hobbies: canSeeMusic ? String(meta?.hobbies ?? '') : '',
+      favoriteGames: canSeeMusic ? String(meta?.favorite_games ?? '') : '',
+      profileEmoji: String(meta?.profile_emoji ?? '⚡'),
+      licensedTrackTitle: canSeeMusic ? String(meta?.licensed_track_title ?? '') : '',
+      vibeVisibility: String(meta?.vibe_visibility ?? 'friends'),
+      fieldPrivacy: viewerId === ownerId ? fieldPrivacy : undefined,
+      publicCrews,
+    };
+  }
+
+  /* =========================================================================
+     PHASE 2 — SPRINT 2: CREWS (MAIN SOCIAL COMMUNITIES) & SIDEQUESTS
+     ========================================================================= */
+  isActiveCrewMember(userId: string, crewId: string): boolean {
+    const row = this.db
+      .prepare(
+        `SELECT 1 FROM crew_memberships WHERE crew_id = ? AND user_id = ? AND status = 'active' LIMIT 1`,
+      )
+      .get(crewId, userId);
+    return Boolean(row);
+  }
+
+  getCrewRole(userId: string, crewId: string): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT role FROM crew_memberships WHERE crew_id = ? AND user_id = ? AND status = 'active' LIMIT 1`,
+      )
+      .get(crewId, userId) as { role: string } | undefined;
+    return row?.role ?? null;
+  }
+
+  isCrewAdminOrLead(userId: string, crewId: string): boolean {
+    const role = this.getCrewRole(userId, crewId);
+    return role === 'crew_lead' || role === 'admin' || role === 'moderator';
+  }
+
+  /**
+   * CRITICAL SIDEQUEST ISOLATION RULE (Section 6):
+   * SideQuest access depends EXCLUSIVELY on `sidequest_memberships` (`status = 'active'`).
+   * Parent Crew membership or Parent Crew Lead (`crew_lead`) role grants ZERO access.
+   */
+  isActiveSideQuestMember(userId: string, sidequestId: string): boolean {
+    const row = this.db
+      .prepare(
+        `SELECT 1 FROM sidequest_memberships WHERE sidequest_id = ? AND user_id = ? AND status = 'active' LIMIT 1`,
+      )
+      .get(sidequestId, userId);
+    return Boolean(row);
+  }
+
+  getSideQuestRole(userId: string, sidequestId: string): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT role FROM sidequest_memberships WHERE sidequest_id = ? AND user_id = ? AND status = 'active' LIMIT 1`,
+      )
+      .get(sidequestId, userId) as { role: string } | undefined;
+    return row?.role ?? null;
+  }
+
+  createCrew(
+    creatorId: string,
+    input: {
+      name: string;
+      slug?: string;
+      description?: string;
+      guidelines?: string;
+      category?: string;
+      visibility?: 'private' | 'request_to_join' | 'public';
+      bannerColor?: string;
+    },
+  ): ValidationResult<Record<string, unknown>> {
+    const name = (input.name ?? '').trim().slice(0, 80);
+    if (name.length < 2) {
+      return {
+        ok: false,
+        code: 'INVALID_CREW_NAME',
+        message: 'Crew name must be at least 2 characters.',
+      };
+    }
+    const baseSlug = (input.slug ?? name)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 36);
+    const slug = `${baseSlug || 'crew'}-${crypto.randomBytes(2).toString('hex')}`;
+    const visibility = input.visibility ?? 'private'; // Private MUST be the default configuration (Section 5)
+    const crewId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO crews (id, slug, name, description, guidelines, category, visibility, banner_color, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          crewId,
+          slug,
+          name,
+          (input.description ?? '').trim().slice(0, 400),
+          (
+            input.guidelines ??
+            'Be authentic, respect OP sharing permissions, and keep the vibe supportive.'
+          )
+            .trim()
+            .slice(0, 600),
+          (input.category ?? 'Lifestyle').trim(),
+          visibility,
+          input.bannerColor ?? '#7856FF',
+          creatorId,
+          nowIso,
+        );
+      this.db
+        .prepare(
+          `INSERT INTO crew_memberships (crew_id, user_id, role, status, joined_at)
+           VALUES (?, ?, 'crew_lead', 'active', ?)`,
+        )
+        .run(crewId, creatorId, nowIso);
+      this.db.exec('COMMIT');
+      return {
+        ok: true,
+        data: { id: crewId, slug, name, visibility, myRole: 'crew_lead', myStatus: 'active' },
+      };
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  listCrewsForUser(userId: string): {
+    myCrews: Array<Record<string, unknown>>;
+    discoverableCrews: Array<Record<string, unknown>>;
+  } {
+    const myRows = this.db
+      .prepare(
+        `SELECT c.*, cm.role AS myRole, cm.status AS myStatus,
+                (SELECT COUNT(*) FROM crew_memberships m WHERE m.crew_id = c.id AND m.status = 'active') AS memberCount
+         FROM crew_memberships cm
+         JOIN crews c ON c.id = cm.crew_id
+         WHERE cm.user_id = ? AND c.archived_at IS NULL
+         ORDER BY c.created_at DESC`,
+      )
+      .all(userId) as Array<Record<string, unknown>>;
+
+    // Discoverable Crews: only 'public' or 'request_to_join' Crews where user is not yet active/invited
+    // Private Crews are NEVER discoverable to non-members!
+    const discRows = this.db
+      .prepare(
+        `SELECT c.*,
+                (SELECT COUNT(*) FROM crew_memberships m WHERE m.crew_id = c.id AND m.status = 'active') AS memberCount
+         FROM crews c
+         WHERE c.visibility IN ('public', 'request_to_join')
+           AND c.archived_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM crew_memberships cm WHERE cm.crew_id = c.id AND cm.user_id = ?)
+         ORDER BY c.created_at DESC`,
+      )
+      .all(userId) as Array<Record<string, unknown>>;
+
+    return { myCrews: myRows, discoverableCrews: discRows };
+  }
+
+  getCrewDetails(viewerId: string, crewId: string): ValidationResult<Record<string, unknown>> {
+    const crew = this.db
+      .prepare(`SELECT * FROM crews WHERE id = ? AND archived_at IS NULL`)
+      .get(crewId) as Record<string, unknown> | undefined;
+    if (!crew) return { ok: false, code: 'CREW_NOT_FOUND', message: 'Crew not found.' };
+
+    const isMember = this.isActiveCrewMember(viewerId, crewId);
+    const vis = String(crew.visibility);
+    if (!isMember && vis === 'private') {
+      return {
+        ok: false,
+        code: 'CREW_PRIVATE_FORBIDDEN',
+        message: 'This Crew is private to authorized members.',
+      };
+    }
+
+    const members = isMember
+      ? (this.db
+          .prepare(
+            `SELECT cm.user_id AS userId, cm.role, cm.status, cm.joined_at AS joinedAt,
+                    p.username, p.display_name AS displayName, p.vibe_preset AS vibePreset
+             FROM crew_memberships cm JOIN profiles p ON p.id = cm.user_id
+             WHERE cm.crew_id = ? ORDER BY cm.joined_at ASC`,
+          )
+          .all(crewId) as Array<Record<string, unknown>>)
+      : [];
+
+    const posts = isMember
+      ? this.listDestinationPostsAndReferences(viewerId, 'crew', crewId)
+      : vis === 'public'
+        ? this.listDestinationPostsAndReferences(viewerId, 'crew', crewId).filter(
+            (p) => p.visibility === 'public',
+          )
+        : [];
+
+    // CRITICAL: Only return SideQuests of this Crew where `viewerId` is personally invited or active!
+    // Even if `viewerId` is the `crew_lead` of this Crew, unauthorized SideQuests remain 100% invisible!
+    const mySideQuests = this.listSideQuestsForUser(viewerId, crewId);
+    const threads = isMember ? this.listDiscussionThreads(viewerId, 'crew', crewId) : [];
+
+    return {
+      ok: true,
+      data: {
+        ...crew,
+        myRole: this.getCrewRole(viewerId, crewId),
+        isMember,
+        members,
+        posts,
+        mySideQuests,
+        threads,
+      },
+    };
+  }
+
+  inviteOrJoinCrew(
+    actorId: string,
+    crewId: string,
+    options: {
+      action: 'invite' | 'request_join' | 'join_public';
+      targetUsernameOrId?: string;
+    },
+  ): ValidationResult<{ status: string }> {
+    const crew = this.db
+      .prepare(`SELECT * FROM crews WHERE id = ? AND archived_at IS NULL`)
+      .get(crewId) as Record<string, unknown> | undefined;
+    if (!crew) return { ok: false, code: 'CREW_NOT_FOUND', message: 'Crew not found.' };
+    const nowIso = new Date().toISOString();
+
+    if (options.action === 'invite') {
+      if (!this.isCrewAdminOrLead(actorId, crewId)) {
+        return {
+          ok: false,
+          code: 'FORBIDDEN',
+          message: 'Only Crew Leads and authorized administrators can invite members.',
+        };
+      }
+      const clean = (options.targetUsernameOrId ?? '').trim().replace(/^@/, '');
+      const target = this.db
+        .prepare(`SELECT id, username FROM profiles WHERE id = ? OR username = ? COLLATE NOCASE`)
+        .get(clean, clean) as { id: string; username: string } | undefined;
+      if (!target || this.isBlockedEitherWay(actorId, target.id)) {
+        return { ok: false, code: 'USER_NOT_FOUND', message: 'Target user not found.' };
+      }
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO crew_memberships (crew_id, user_id, role, status, invited_by, joined_at)
+           VALUES (?, ?, 'member', 'invited', ?, ?)`,
+        )
+        .run(crewId, target.id, actorId, nowIso);
+      this.createNotification(
+        target.id,
+        actorId,
+        'crew_invitation',
+        crewId,
+        'Crew Invitation',
+        `invited you to join ${String(crew.name)}.`,
+      );
+      return { ok: true, data: { status: 'invited' } };
+    }
+
+    if (options.action === 'request_join') {
+      if (crew.visibility === 'private') {
+        return {
+          ok: false,
+          code: 'CREW_PRIVATE',
+          message: 'Private Crews require an invitation from a Crew Lead or administrator.',
+        };
+      }
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO crew_memberships (crew_id, user_id, role, status, joined_at)
+           VALUES (?, ?, 'member', 'pending_approval', ?)`,
+        )
+        .run(crewId, actorId, nowIso);
+      this.createNotification(
+        String(crew.created_by),
+        actorId,
+        'crew_join_request',
+        crewId,
+        'Crew Join Request',
+        `requested to join ${String(crew.name)}.`,
+      );
+      return { ok: true, data: { status: 'pending_approval' } };
+    }
+
+    if (options.action === 'join_public') {
+      if (crew.visibility !== 'public') {
+        return {
+          ok: false,
+          code: 'APPROVAL_REQUIRED',
+          message: 'This Crew requires an invitation or membership approval.',
+        };
+      }
+      this.db
+        .prepare(
+          `INSERT INTO crew_memberships (crew_id, user_id, role, status, joined_at)
+           VALUES (?, ?, 'member', 'active', ?)
+           ON CONFLICT(crew_id, user_id) DO UPDATE SET status = 'active'`,
+        )
+        .run(crewId, actorId, nowIso);
+      return { ok: true, data: { status: 'active' } };
+    }
+
+    return { ok: false, code: 'INVALID_ACTION', message: 'Invalid Crew membership action.' };
+  }
+
+  respondCrewMembership(
+    actorId: string,
+    crewId: string,
+    targetUserId: string,
+    decision: 'accept' | 'decline',
+  ): ValidationResult<{ status: string }> {
+    const row = this.db
+      .prepare(`SELECT * FROM crew_memberships WHERE crew_id = ? AND user_id = ?`)
+      .get(crewId, targetUserId) as { status: string; role: string } | undefined;
+    if (!row) return { ok: false, code: 'NOT_FOUND', message: 'Membership record not found.' };
+
+    if (row.status === 'invited') {
+      if (actorId !== targetUserId) {
+        return {
+          ok: false,
+          code: 'FORBIDDEN',
+          message: 'Only the invited user can accept this invitation.',
+        };
+      }
+    } else if (row.status === 'pending_approval') {
+      if (!this.isCrewAdminOrLead(actorId, crewId)) {
+        return {
+          ok: false,
+          code: 'FORBIDDEN',
+          message: 'Only Crew Leads or administrators can approve membership requests.',
+        };
+      }
+    }
+
+    if (decision === 'accept') {
+      this.db
+        .prepare(`UPDATE crew_memberships SET status = 'active' WHERE crew_id = ? AND user_id = ?`)
+        .run(crewId, targetUserId);
+      return { ok: true, data: { status: 'active' } };
+    } else {
+      this.db
+        .prepare(`DELETE FROM crew_memberships WHERE crew_id = ? AND user_id = ?`)
+        .run(crewId, targetUserId);
+      return { ok: true, data: { status: 'declined' } };
+    }
+  }
+
+  /**
+   * SideQuests — Private Circles Within Circles (Section 6)
+   * Any existing Crew member can freely create a SideQuest branching from an existing Crew
+   * (or from a parent SideQuest they belong to) WITHOUT requiring approval from the parent Crew Lead.
+   */
+  createSideQuest(
+    creatorId: string,
+    input: {
+      parentCrewId: string;
+      parentSideQuestId?: string;
+      name: string;
+      purpose?: string;
+      maxMembers?: number;
+      inviteUsernamesOrIds?: string[];
+    },
+  ): ValidationResult<Record<string, unknown>> {
+    const name = (input.name ?? '').trim().slice(0, 80);
+    if (name.length < 2) {
+      return {
+        ok: false,
+        code: 'INVALID_SIDEQUEST_NAME',
+        message: 'SideQuest name must be at least 2 characters.',
+      };
+    }
+
+    // Must be an active member of the parent Crew
+    if (!this.isActiveCrewMember(creatorId, input.parentCrewId)) {
+      return {
+        ok: false,
+        code: 'PARENT_CREW_MEMBERSHIP_REQUIRED',
+        message: 'You must be an active member of the Crew to start a SideQuest.',
+      };
+    }
+
+    let nestingDepth = 1;
+    if (input.parentSideQuestId) {
+      if (!this.isActiveSideQuestMember(creatorId, input.parentSideQuestId)) {
+        return {
+          ok: false,
+          code: 'PARENT_SIDEQUEST_MEMBERSHIP_REQUIRED',
+          message: 'You must be an active member of the parent SideQuest to branch from it.',
+        };
+      }
+      const parentSq = this.db
+        .prepare(`SELECT nesting_depth, parent_crew_id FROM sidequests WHERE id = ?`)
+        .get(input.parentSideQuestId) as
+        { nesting_depth: number; parent_crew_id: string } | undefined;
+      if (!parentSq || parentSq.parent_crew_id !== input.parentCrewId) {
+        return {
+          ok: false,
+          code: 'INVALID_PARENT_SIDEQUEST',
+          message: 'Invalid parent SideQuest.',
+        };
+      }
+      nestingDepth = Number(parentSq.nesting_depth) + 1;
+      if (nestingDepth > 4) {
+        return {
+          ok: false,
+          code: 'MAX_NESTING_DEPTH_EXCEEDED',
+          message: 'SideQuests support up to 4 levels of nested branching.',
+        };
+      }
+    }
+
+    const sqId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const maxMembers = Math.max(2, Math.min(500, Number(input.maxMembers ?? 50)));
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO sidequests (id, parent_crew_id, parent_sidequest_id, nesting_depth, max_members, name, purpose, quest_lead_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          sqId,
+          input.parentCrewId,
+          input.parentSideQuestId ?? null,
+          nestingDepth,
+          maxMembers,
+          name,
+          (input.purpose ?? '').trim().slice(0, 300),
+          creatorId,
+          nowIso,
+        );
+
+      // Creator becomes the Quest Lead (active)
+      this.db
+        .prepare(
+          `INSERT INTO sidequest_memberships (sidequest_id, user_id, role, status, joined_at)
+           VALUES (?, ?, 'quest_lead', 'active', ?)`,
+        )
+        .run(sqId, creatorId, nowIso);
+
+      // Selected individuals from the broader Crew receive invitations (require acceptance!)
+      const inviteList = Array.isArray(input.inviteUsernamesOrIds)
+        ? input.inviteUsernamesOrIds
+        : [];
+      for (const raw of inviteList) {
+        const clean = raw.trim().replace(/^@/, '');
+        if (!clean) continue;
+        const target = this.db
+          .prepare(`SELECT id FROM profiles WHERE id = ? OR username = ? COLLATE NOCASE`)
+          .get(clean, clean) as { id: string } | undefined;
+        if (
+          target &&
+          target.id !== creatorId &&
+          this.isActiveCrewMember(target.id, input.parentCrewId) &&
+          !this.isBlockedEitherWay(creatorId, target.id)
+        ) {
+          this.db
+            .prepare(
+              `INSERT OR IGNORE INTO sidequest_memberships (sidequest_id, user_id, role, status, invited_by, joined_at)
+               VALUES (?, ?, 'member', 'invited', ?, ?)`,
+            )
+            .run(sqId, target.id, creatorId, nowIso);
+          this.createNotification(
+            target.id,
+            creatorId,
+            'sidequest_invitation',
+            sqId,
+            'SideQuest Invitation',
+            `invited you to the private SideQuest "${name}".`,
+          );
+        }
+      }
+
+      this.db.exec('COMMIT');
+      return {
+        ok: true,
+        data: {
+          id: sqId,
+          parentCrewId: input.parentCrewId,
+          parentSideQuestId: input.parentSideQuestId ?? null,
+          nestingDepth,
+          name,
+          questLeadId: creatorId,
+          myRole: 'quest_lead',
+          myStatus: 'active',
+        },
+      };
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  listSideQuestsForUser(userId: string, parentCrewId?: string): Array<Record<string, unknown>> {
+    // STRICT ISOLATION: Only returns SideQuests where `userId` has an explicit row in `sidequest_memberships`!
+    const rows = this.db
+      .prepare(
+        `SELECT sq.*, sm.role AS myRole, sm.status AS myStatus, c.name AS parentCrewName,
+                (SELECT COUNT(*) FROM sidequest_memberships m WHERE m.sidequest_id = sq.id AND m.status = 'active') AS memberCount
+         FROM sidequest_memberships sm
+         JOIN sidequests sq ON sq.id = sm.sidequest_id
+         JOIN crews c ON c.id = sq.parent_crew_id
+         WHERE sm.user_id = ? AND (? IS NULL OR sq.parent_crew_id = ?)
+         ORDER BY sq.created_at DESC`,
+      )
+      .all(userId, parentCrewId ?? null, parentCrewId ?? null) as Array<Record<string, unknown>>;
+    return rows;
+  }
+
+  getSideQuestDetails(
+    viewerId: string,
+    sidequestId: string,
+  ): ValidationResult<Record<string, unknown>> {
+    // STRICT ISOLATION: Even the parent Crew Lead gets 403 FORBIDDEN unless they are an active member of this SideQuest!
+    if (!this.isActiveSideQuestMember(viewerId, sidequestId)) {
+      return {
+        ok: false,
+        code: 'SIDEQUEST_PRIVATE_BOUNDARY',
+        message:
+          'Access denied: SideQuests have independent privacy boundaries. Parent Crew membership or Crew Lead status does not grant access.',
+      };
+    }
+
+    const sq = this.db
+      .prepare(
+        `SELECT sq.*, c.name AS parentCrewName
+         FROM sidequests sq JOIN crews c ON c.id = sq.parent_crew_id
+         WHERE sq.id = ?`,
+      )
+      .get(sidequestId) as Record<string, unknown> | undefined;
+    if (!sq) return { ok: false, code: 'NOT_FOUND', message: 'SideQuest not found.' };
+
+    const members = this.db
+      .prepare(
+        `SELECT sm.user_id AS userId, sm.role, sm.status, sm.joined_at AS joinedAt,
+                p.username, p.display_name AS displayName, p.vibe_preset AS vibePreset
+         FROM sidequest_memberships sm JOIN profiles p ON p.id = sm.user_id
+         WHERE sm.sidequest_id = ? ORDER BY sm.joined_at ASC`,
+      )
+      .all(sidequestId) as Array<Record<string, unknown>>;
+
+    const posts = this.listDestinationPostsAndReferences(viewerId, 'sidequest', sidequestId);
+    const threads = this.listDiscussionThreads(viewerId, 'sidequest', sidequestId);
+
+    return {
+      ok: true,
+      data: {
+        ...sq,
+        myRole: this.getSideQuestRole(viewerId, sidequestId),
+        members,
+        posts,
+        threads,
+      },
+    };
+  }
+
+  inviteToSideQuest(
+    actorId: string,
+    sidequestId: string,
+    targetUsernameOrId: string,
+  ): ValidationResult<{ status: string }> {
+    const role = this.getSideQuestRole(actorId, sidequestId);
+    if (role !== 'quest_lead' && role !== 'admin') {
+      return {
+        ok: false,
+        code: 'QUEST_LEAD_REQUIRED',
+        message: 'Only the Quest Lead or authorized SideQuest administrators can invite members.',
+      };
+    }
+    const sq = this.db.prepare(`SELECT * FROM sidequests WHERE id = ?`).get(sidequestId) as
+      Record<string, unknown> | undefined;
+    if (!sq) return { ok: false, code: 'NOT_FOUND', message: 'SideQuest not found.' };
+
+    const clean = targetUsernameOrId.trim().replace(/^@/, '');
+    const target = this.db
+      .prepare(`SELECT id FROM profiles WHERE id = ? OR username = ? COLLATE NOCASE`)
+      .get(clean, clean) as { id: string } | undefined;
+    if (!target || this.isBlockedEitherWay(actorId, target.id)) {
+      return { ok: false, code: 'USER_NOT_FOUND', message: 'User not found.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO sidequest_memberships (sidequest_id, user_id, role, status, invited_by, joined_at)
+         VALUES (?, ?, 'member', 'invited', ?, ?)`,
+      )
+      .run(sidequestId, target.id, actorId, nowIso);
+    this.createNotification(
+      target.id,
+      actorId,
+      'sidequest_invitation',
+      sidequestId,
+      'SideQuest Invitation',
+      `invited you to join SideQuest "${String(sq.name)}".`,
+    );
+    return { ok: true, data: { status: 'invited' } };
+  }
+
+  respondSideQuestInvite(
+    userId: string,
+    sidequestId: string,
+    decision: 'accept' | 'decline',
+  ): ValidationResult<{ status: string }> {
+    const row = this.db
+      .prepare(`SELECT status FROM sidequest_memberships WHERE sidequest_id = ? AND user_id = ?`)
+      .get(sidequestId, userId) as { status: string } | undefined;
+    if (!row) {
+      return {
+        ok: false,
+        code: 'INVITATION_REQUIRED',
+        message: 'SideQuests are invite-only. You do not have a pending invitation.',
+      };
+    }
+    if (decision === 'accept') {
+      this.db
+        .prepare(
+          `UPDATE sidequest_memberships SET status = 'active' WHERE sidequest_id = ? AND user_id = ?`,
+        )
+        .run(sidequestId, userId);
+      return { ok: true, data: { status: 'active' } };
+    } else {
+      this.db
+        .prepare(`DELETE FROM sidequest_memberships WHERE sidequest_id = ? AND user_id = ?`)
+        .run(sidequestId, userId);
+      return { ok: true, data: { status: 'declined' } };
+    }
+  }
+
+  /* =========================================================================
+     PHASE 2 — SPRINT 3: CENTRALIZED AUTHORIZATION & OP-CONTROLLED SHARING
+     ========================================================================= */
+  createScopedPost(
+    authorId: string,
+    input: {
+      scopeType: 'loop' | 'crew' | 'sidequest';
+      scopeId?: string;
+      postKind?: 'text' | 'photo' | 'video' | 'poll' | 'question' | 'article';
+      topicSlug?: string;
+      title?: string;
+      body: string;
+      mediaAssetId?: string;
+      pollOptions?: string[];
+      visibility?: 'private' | 'friends' | 'crew' | 'sidequest' | 'public';
+      allowPublicRedistribution?: boolean;
+    },
+  ): ValidationResult<Record<string, unknown>> {
+    const body = (input.body ?? '').trim().slice(0, 3000);
+    if (!body) return { ok: false, code: 'EMPTY_POST', message: 'Post body cannot be empty.' };
+
+    const scopeType = input.scopeType ?? 'loop';
+    const scopeId = scopeType === 'loop' ? 'loop' : String(input.scopeId ?? '').trim();
+
+    if (scopeType === 'crew' && !this.isActiveCrewMember(authorId, scopeId)) {
+      return {
+        ok: false,
+        code: 'CREW_MEMBERSHIP_REQUIRED',
+        message: 'You must be an active member of this Crew to post here.',
+      };
+    }
+    if (scopeType === 'sidequest' && !this.isActiveSideQuestMember(authorId, scopeId)) {
+      return {
+        ok: false,
+        code: 'SIDEQUEST_MEMBERSHIP_REQUIRED',
+        message: 'You must be an active member of this SideQuest to post here.',
+      };
+    }
+
+    const defaultVisibility =
+      scopeType === 'crew'
+        ? 'crew'
+        : scopeType === 'sidequest'
+          ? 'sidequest'
+          : (input.visibility ?? 'friends');
+
+    const postId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO scoped_posts (
+           id, author_id, scope_type, scope_id, post_kind, topic_slug, title, body,
+           media_asset_id, poll_options_json, visibility, allow_public_redistribution, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        postId,
+        authorId,
+        scopeType,
+        scopeId,
+        input.postKind ?? 'text',
+        (input.topicSlug ?? 'general').trim(),
+        (input.title ?? '').trim().slice(0, 140),
+        body,
+        input.mediaAssetId ?? null,
+        JSON.stringify(input.pollOptions ?? []),
+        defaultVisibility,
+        input.allowPublicRedistribution ? 1 : 0,
+        nowIso,
+      );
+
+    return {
+      ok: true,
+      data: {
+        id: postId,
+        opUserId: authorId,
+        scopeType,
+        scopeId,
+        visibility: defaultVisibility,
+        createdAt: nowIso,
+      },
+    };
+  }
+
+  /**
+   * Centralized Content-Level Authorization Evaluator (Sections 7 & 16).
+   * Evaluates requesting user, OP ownership, Crew/SideQuest membership, and active unrevoked SharingGrants.
+   */
+  canUserViewScopedPost(
+    viewerId: string,
+    postId: string,
+    viaDestination?: { destinationType: string; destinationId: string },
+  ): boolean {
+    const post = this.db.prepare(`SELECT * FROM scoped_posts WHERE id = ?`).get(postId) as
+      Record<string, unknown> | undefined;
+    if (!post) return false;
+    const opId = String(post.author_id);
+    if (viewerId !== opId && this.isBlockedEitherWay(viewerId, opId)) return false;
+    if (viewerId === opId) return true;
+
+    const scopeType = String(post.scope_type);
+    const scopeId = String(post.scope_id);
+    const vis = String(post.visibility);
+
+    // If checking access inside a specific shared destination (e.g. a Crew or SideQuest where it was shared):
+    if (viaDestination) {
+      if (
+        viaDestination.destinationType === scopeType &&
+        viaDestination.destinationId === scopeId
+      ) {
+        if (scopeType === 'crew') return this.isActiveCrewMember(viewerId, scopeId);
+        if (scopeType === 'sidequest') return this.isActiveSideQuestMember(viewerId, scopeId);
+      }
+      // Otherwise, require an active, unrevoked OP SharingGrant for THIS specific destination
+      const grant = this.db
+        .prepare(
+          `SELECT id FROM sharing_grants
+           WHERE post_id = ? AND destination_type = ? AND destination_id = ? AND revoked_at IS NULL
+           LIMIT 1`,
+        )
+        .get(postId, viaDestination.destinationType, viaDestination.destinationId);
+      if (!grant) return false;
+
+      if (viaDestination.destinationType === 'crew') {
+        return this.isActiveCrewMember(viewerId, viaDestination.destinationId);
+      }
+      if (viaDestination.destinationType === 'sidequest') {
+        return this.isActiveSideQuestMember(viewerId, viaDestination.destinationId);
+      }
+      if (viaDestination.destinationType === 'loop_public') {
+        return true;
+      }
+      if (viaDestination.destinationType === 'dm') {
+        return (
+          viewerId === viaDestination.destinationId ||
+          this.getActiveConversationMemberIds(viaDestination.destinationId).includes(viewerId)
+        );
+      }
+      return false;
+    }
+
+    // Direct access check in original scope:
+    if (scopeType === 'crew') {
+      if (this.isActiveCrewMember(viewerId, scopeId)) return true;
+    } else if (scopeType === 'sidequest') {
+      if (this.isActiveSideQuestMember(viewerId, scopeId)) return true;
+    } else if (scopeType === 'loop') {
+      if (vis === 'public') return true;
+      if (vis === 'friends' && this.areFriends(viewerId, opId)) return true;
+    }
+
+    // Or check if viewer has access through ANY active unrevoked SharingGrant destination they belong to:
+    const grants = this.db
+      .prepare(
+        `SELECT destination_type, destination_id FROM sharing_grants
+         WHERE post_id = ? AND revoked_at IS NULL`,
+      )
+      .all(postId) as Array<{ destination_type: string; destination_id: string }>;
+
+    for (const g of grants) {
+      if (g.destination_type === 'loop_public') return true;
+      if (g.destination_type === 'crew' && this.isActiveCrewMember(viewerId, g.destination_id)) {
+        return true;
+      }
+      if (
+        g.destination_type === 'sidequest' &&
+        this.isActiveSideQuestMember(viewerId, g.destination_id)
+      ) {
+        return true;
+      }
+      if (
+        g.destination_type === 'dm' &&
+        (viewerId === g.destination_id ||
+          this.getActiveConversationMemberIds(g.destination_id).includes(viewerId))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  getScopedPostForViewer(
+    viewerId: string,
+    postId: string,
+    viaDestination?: { destinationType: string; destinationId: string },
+  ): ValidationResult<Record<string, unknown>> {
+    if (!this.canUserViewScopedPost(viewerId, postId, viaDestination)) {
+      return {
+        ok: false,
+        code: 'OP_PERMISSION_REQUIRED',
+        message: 'Access denied: OP authorization is required to view this content.',
+      };
+    }
+    const post = this.db
+      .prepare(
+        `SELECT sp.*, p.username AS opUsername, p.display_name AS opDisplayName
+         FROM scoped_posts sp JOIN profiles p ON p.id = sp.author_id
+         WHERE sp.id = ?`,
+      )
+      .get(postId) as Record<string, unknown>;
+    return { ok: true, data: post };
+  }
+
+  /**
+   * OP-Controlled Sharing Request Workflow (Section 7)
+   * Cross-boundary shares (Crew -> SideQuest, SideQuest -> Parent Crew, SideQuest -> SideQuest,
+   * Crew -> Crew, Private -> Public Loop, Private -> External DM) require explicit OP approval.
+   */
+  requestPostShare(
+    requesterId: string,
+    input: {
+      postId: string;
+      destinationType: 'crew' | 'sidequest' | 'loop_public' | 'dm';
+      destinationId: string;
+      note?: string;
+    },
+  ): ValidationResult<{
+    status: 'shared_immediately' | 'pending_op_approval';
+    requestId: string;
+    grantId?: string;
+  }> {
+    if (!this.canUserViewScopedPost(requesterId, input.postId)) {
+      return {
+        ok: false,
+        code: 'FORBIDDEN_SOURCE',
+        message: 'You do not have permission to view this post.',
+      };
+    }
+    const post = this.db
+      .prepare(`SELECT * FROM scoped_posts WHERE id = ?`)
+      .get(input.postId) as Record<string, unknown>;
+    const opUserId = String(post.author_id);
+    const sourceType = String(post.scope_type);
+    const sourceId = String(post.scope_id);
+
+    // Verify requester is a member of the intended destination if Crew or SideQuest
+    if (
+      input.destinationType === 'crew' &&
+      !this.isActiveCrewMember(requesterId, input.destinationId)
+    ) {
+      return {
+        ok: false,
+        code: 'DESTINATION_FORBIDDEN',
+        message: 'You must be an active member of the destination Crew.',
+      };
+    }
+    if (
+      input.destinationType === 'sidequest' &&
+      !this.isActiveSideQuestMember(requesterId, input.destinationId)
+    ) {
+      return {
+        ok: false,
+        code: 'DESTINATION_FORBIDDEN',
+        message: 'You must be an active member of the destination SideQuest.',
+      };
+    }
+
+    const sameAudience =
+      (sourceType === 'crew' &&
+        input.destinationType === 'crew' &&
+        sourceId === input.destinationId) ||
+      (sourceType === 'sidequest' &&
+        input.destinationType === 'sidequest' &&
+        sourceId === input.destinationId);
+
+    const canAutoApprove =
+      requesterId === opUserId ||
+      sameAudience ||
+      (post.visibility === 'public' && Boolean(post.allow_public_redistribution));
+
+    const reqId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+
+    if (canAutoApprove) {
+      const grantId = crypto.randomUUID();
+      this.db
+        .prepare(
+          `INSERT INTO sharing_requests (id, post_id, op_user_id, requester_id, source_type, source_id, destination_type, destination_id, note, status, created_at, decided_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)`,
+        )
+        .run(
+          reqId,
+          input.postId,
+          opUserId,
+          requesterId,
+          sourceType,
+          sourceId,
+          input.destinationType,
+          input.destinationId,
+          (input.note ?? '').trim().slice(0, 240),
+          nowIso,
+          nowIso,
+        );
+      this.db
+        .prepare(
+          `INSERT INTO sharing_grants (id, request_id, post_id, op_user_id, shared_by_id, destination_type, destination_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          grantId,
+          reqId,
+          input.postId,
+          opUserId,
+          requesterId,
+          input.destinationType,
+          input.destinationId,
+          nowIso,
+        );
+      return {
+        ok: true,
+        data: { status: 'shared_immediately', requestId: reqId, grantId },
+      };
+    }
+
+    // Cross-boundary share: generate pending OP permission request (content stays INACCESSIBLE to destination until OP approves!)
+    this.db
+      .prepare(
+        `INSERT INTO sharing_requests (id, post_id, op_user_id, requester_id, source_type, source_id, destination_type, destination_id, note, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      )
+      .run(
+        reqId,
+        input.postId,
+        opUserId,
+        requesterId,
+        sourceType,
+        sourceId,
+        input.destinationType,
+        input.destinationId,
+        (input.note ?? '').trim().slice(0, 240),
+        nowIso,
+      );
+
+    this.createNotification(
+      opUserId,
+      requesterId,
+      'op_sharing_request',
+      reqId,
+      'OP Sharing Permission Request',
+      `requested your permission to share your post to ${input.destinationType}.`,
+    );
+
+    return {
+      ok: true,
+      data: { status: 'pending_op_approval', requestId: reqId },
+    };
+  }
+
+  respondSharingRequest(
+    actorId: string,
+    requestId: string,
+    decision: 'approve' | 'decline',
+  ): ValidationResult<{ status: string; grantId?: string }> {
+    const req = this.db.prepare(`SELECT * FROM sharing_requests WHERE id = ?`).get(requestId) as
+      Record<string, unknown> | undefined;
+    if (!req) return { ok: false, code: 'NOT_FOUND', message: 'Sharing request not found.' };
+
+    // CRITICAL RULE (Sections 5 & 7): ONLY the Original Poster (OP) can approve or decline!
+    // Even a Crew Lead or Crew Admin CANNOT override the OP's content-sharing permissions!
+    if (String(req.op_user_id) !== actorId) {
+      return {
+        ok: false,
+        code: 'OP_AUTHORITY_ONLY',
+        message:
+          'Your Post, Your Call: Only the Original Poster (OP) can approve or decline content-sharing requests.',
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    if (decision === 'decline') {
+      this.db
+        .prepare(`UPDATE sharing_requests SET status = 'declined', decided_at = ? WHERE id = ?`)
+        .run(nowIso, requestId);
+      this.createNotification(
+        String(req.requester_id),
+        actorId,
+        'sharing_declined',
+        requestId,
+        'Sharing Request Declined',
+        'declined your request to share their post outside the original audience.',
+      );
+      return { ok: true, data: { status: 'declined' } };
+    }
+
+    const grantId = crypto.randomUUID();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db
+        .prepare(`UPDATE sharing_requests SET status = 'approved', decided_at = ? WHERE id = ?`)
+        .run(nowIso, requestId);
+      this.db
+        .prepare(
+          `INSERT INTO sharing_grants (id, request_id, post_id, op_user_id, shared_by_id, destination_type, destination_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          grantId,
+          requestId,
+          String(req.post_id),
+          actorId,
+          String(req.requester_id),
+          String(req.destination_type),
+          String(req.destination_id),
+          nowIso,
+        );
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    this.createNotification(
+      String(req.requester_id),
+      actorId,
+      'sharing_approved',
+      grantId,
+      'Sharing Request Approved',
+      'approved your sharing request for the specified destination.',
+    );
+
+    return { ok: true, data: { status: 'approved', grantId } };
+  }
+
+  revokeSharingGrant(actorId: string, grantId: string): ValidationResult<{ revoked: true }> {
+    const grant = this.db.prepare(`SELECT * FROM sharing_grants WHERE id = ?`).get(grantId) as
+      Record<string, unknown> | undefined;
+    if (!grant) return { ok: false, code: 'NOT_FOUND', message: 'Sharing grant not found.' };
+    if (String(grant.op_user_id) !== actorId) {
+      return {
+        ok: false,
+        code: 'OP_AUTHORITY_ONLY',
+        message: 'Only the Original Poster (OP) can revoke a sharing grant.',
+      };
+    }
+    const nowIso = new Date().toISOString();
+    this.db.prepare(`UPDATE sharing_grants SET revoked_at = ? WHERE id = ?`).run(nowIso, grantId);
+    this.db
+      .prepare(`UPDATE sharing_requests SET status = 'revoked', decided_at = ? WHERE id = ?`)
+      .run(nowIso, String(grant.request_id));
+    return { ok: true, data: { revoked: true } };
+  }
+
+  listOpSharingDashboard(userId: string): {
+    incomingRequests: Array<Record<string, unknown>>;
+    activeGrants: Array<Record<string, unknown>>;
+    outgoingRequests: Array<Record<string, unknown>>;
+  } {
+    const incomingRequests = this.db
+      .prepare(
+        `SELECT sr.*, sp.body AS postPreview, p.username AS requesterUsername, p.display_name AS requesterDisplayName
+         FROM sharing_requests sr
+         JOIN scoped_posts sp ON sp.id = sr.post_id
+         JOIN profiles p ON p.id = sr.requester_id
+         WHERE sr.op_user_id = ? ORDER BY sr.created_at DESC`,
+      )
+      .all(userId) as Array<Record<string, unknown>>;
+
+    const activeGrants = this.db
+      .prepare(
+        `SELECT sg.*, sp.body AS postPreview, p.username AS sharedByUsername
+         FROM sharing_grants sg
+         JOIN scoped_posts sp ON sp.id = sg.post_id
+         JOIN profiles p ON p.id = sg.shared_by_id
+         WHERE sg.op_user_id = ? AND sg.revoked_at IS NULL ORDER BY sg.created_at DESC`,
+      )
+      .all(userId) as Array<Record<string, unknown>>;
+
+    const outgoingRequests = this.db
+      .prepare(
+        `SELECT sr.*, sp.body AS postPreview, p.username AS opUsername
+         FROM sharing_requests sr
+         JOIN scoped_posts sp ON sp.id = sr.post_id
+         JOIN profiles p ON p.id = sr.op_user_id
+         WHERE sr.requester_id = ? ORDER BY sr.created_at DESC`,
+      )
+      .all(userId) as Array<Record<string, unknown>>;
+
+    return { incomingRequests, activeGrants, outgoingRequests };
+  }
+
+  listDestinationPostsAndReferences(
+    viewerId: string,
+    destinationType: 'crew' | 'sidequest',
+    destinationId: string,
+  ): Array<Record<string, unknown>> {
+    if (destinationType === 'crew' && !this.isActiveCrewMember(viewerId, destinationId)) {
+      const crew = this.db
+        .prepare(`SELECT visibility FROM crews WHERE id = ?`)
+        .get(destinationId) as { visibility: string } | undefined;
+      if (crew?.visibility !== 'public') return [];
+    }
+    if (destinationType === 'sidequest' && !this.isActiveSideQuestMember(viewerId, destinationId)) {
+      return [];
+    }
+
+    // 1. Native posts created directly in this Crew or SideQuest
+    const nativePosts = this.db
+      .prepare(
+        `SELECT sp.*, p.username AS opUsername, p.display_name AS opDisplayName
+         FROM scoped_posts sp JOIN profiles p ON p.id = sp.author_id
+         WHERE sp.scope_type = ? AND sp.scope_id = ?
+         ORDER BY sp.created_at DESC`,
+      )
+      .all(destinationType, destinationId) as Array<Record<string, unknown>>;
+
+    // 2. Authorized OP-granted references shared into this destination (revoked_at IS NULL)
+    const grantedRefs = this.db
+      .prepare(
+        `SELECT sp.*, p.username AS opUsername, p.display_name AS opDisplayName,
+                sg.id AS grantId, sg.shared_by_id AS sharedById, sb.username AS sharedByUsername
+         FROM sharing_grants sg
+         JOIN scoped_posts sp ON sp.id = sg.post_id
+         JOIN profiles p ON p.id = sp.author_id
+         JOIN profiles sb ON sb.id = sg.shared_by_id
+         WHERE sg.destination_type = ? AND sg.destination_id = ? AND sg.revoked_at IS NULL
+           AND NOT (sp.scope_type = ? AND sp.scope_id = ?)
+         ORDER BY sg.created_at DESC`,
+      )
+      .all(destinationType, destinationId, destinationType, destinationId) as Array<
+      Record<string, unknown>
+    >;
+
+    const combined = [
+      ...nativePosts.map((p) => ({
+        ...p,
+        isSharedReference: false,
+        contextBadge:
+          destinationType === 'crew'
+            ? 'Original Crew Post · OP Controlled'
+            : 'Private SideQuest · OP Controlled',
+      })),
+      ...grantedRefs.map((p) => ({
+        ...p,
+        isSharedReference: true,
+        contextBadge: `Authorized OP Reference · Shared by @${String(p.sharedByUsername)}`,
+      })),
+    ];
+
+    return combined.filter((p) => !this.isBlockedEitherWay(viewerId, String(p.author_id)));
+  }
+
+  /* =========================================================================
+     PHASE 2 — SPRINT 4: THE LOOP (INTELLIGENT DISCOVERY FEED)
+     ========================================================================= */
+  setLoopTopicPreference(
+    userId: string,
+    topicSlug: string,
+    preference: 'more' | 'less' | 'not_my_vibe' | 'muted',
+  ): { topicSlug: string; preference: string } {
+    const clean = topicSlug.trim().toLowerCase() || 'general';
+    this.db
+      .prepare(
+        `INSERT INTO loop_topic_preferences (user_id, topic_slug, preference, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id, topic_slug) DO UPDATE SET
+           preference = excluded.preference,
+           updated_at = excluded.updated_at`,
+      )
+      .run(userId, clean, preference, new Date().toISOString());
+    return { topicSlug: clean, preference };
+  }
+
+  getLoopFeed(
+    viewerId: string,
+    view: 'for_your_vibe' | 'following' | 'my_frens' | 'my_crews' | 'explore' = 'for_your_vibe',
+  ): Array<Record<string, unknown>> {
+    const userInterests = new Set(
+      (
+        this.db
+          .prepare(`SELECT interest_slug FROM user_interests WHERE user_id = ?`)
+          .all(viewerId) as Array<{ interest_slug: string }>
+      ).map((r) => r.interest_slug.toLowerCase()),
+    );
+
+    const topicPrefs = new Map<string, string>();
+    const prefRows = this.db
+      .prepare(`SELECT topic_slug, preference FROM loop_topic_preferences WHERE user_id = ?`)
+      .all(viewerId) as Array<{ topic_slug: string; preference: string }>;
+    for (const r of prefRows) {
+      topicPrefs.set(r.topic_slug.toLowerCase(), r.preference);
+    }
+
+    const followedCreators = new Set(
+      (
+        this.db
+          .prepare(`SELECT creator_id FROM follows WHERE follower_id = ?`)
+          .all(viewerId) as Array<{ creator_id: string }>
+      ).map((r) => r.creator_id),
+    );
+
+    const allCandidates = this.db
+      .prepare(
+        `SELECT sp.*, p.username AS opUsername, p.display_name AS opDisplayName,
+                c.name AS crewName
+         FROM scoped_posts sp
+         JOIN profiles p ON p.id = sp.author_id
+         LEFT JOIN crews c ON (sp.scope_type = 'crew' AND c.id = sp.scope_id)
+         ORDER BY sp.created_at DESC LIMIT 80`,
+      )
+      .all() as Array<Record<string, unknown>>;
+
+    return allCandidates
+      .filter((p) => {
+        const postId = String(p.id);
+        const opId = String(p.author_id);
+        const topic = String(p.topic_slug ?? 'general').toLowerCase();
+        const pref = topicPrefs.get(topic);
+        if (pref === 'muted' || pref === 'not_my_vibe') return false;
+
+        // STRICT PRIVACY ENFORCEMENT: Never include private SideQuest posts in The Loop,
+        // and never include any post the viewer is not authorized to view!
+        if (p.scope_type === 'sidequest') {
+          const hasPublicGrant = this.db
+            .prepare(
+              `SELECT 1 FROM sharing_grants WHERE post_id = ? AND destination_type = 'loop_public' AND revoked_at IS NULL`,
+            )
+            .get(postId);
+          if (!hasPublicGrant) return false;
+        }
+        if (!this.canUserViewScopedPost(viewerId, postId)) return false;
+
+        if (view === 'following') {
+          return opId === viewerId || followedCreators.has(opId);
+        }
+        if (view === 'my_frens') {
+          return opId === viewerId || this.areFriends(viewerId, opId);
+        }
+        if (view === 'my_crews') {
+          return p.scope_type === 'crew' && this.isActiveCrewMember(viewerId, String(p.scope_id));
+        }
+        if (view === 'explore') {
+          return (
+            p.visibility === 'public' ||
+            Boolean(
+              this.db
+                .prepare(
+                  `SELECT 1 FROM sharing_grants WHERE post_id = ? AND destination_type = 'loop_public' AND revoked_at IS NULL`,
+                )
+                .get(postId),
+            )
+          );
+        }
+        return true;
+      })
+      .map((p) => {
+        const opId = String(p.author_id);
+        const topic = String(p.topic_slug ?? 'general');
+        let whySeeingThis = 'Public discovery topic in The Loop';
+        if (opId === viewerId) {
+          whySeeingThis = 'You are the Original Poster (OP)';
+        } else if (p.scope_type === 'crew') {
+          whySeeingThis = `Member of Crew "${String(p.crewName ?? 'Crew')}"`;
+        } else if (this.areFriends(viewerId, opId)) {
+          whySeeingThis = `Connected Fren with @${String(p.opUsername)}`;
+        } else if (userInterests.has(topic.toLowerCase())) {
+          whySeeingThis = `Matches your #${topic} interest`;
+        }
+
+        const contextIndicator =
+          p.scope_type === 'crew'
+            ? `Crew: ${String(p.crewName ?? 'Crew')} · OP Approval Required to Share`
+            : p.visibility === 'public'
+              ? 'Public in The Loop'
+              : 'Visible to: Frens · OP Controlled';
+
+        return {
+          ...p,
+          whySeeingThis,
+          contextIndicator,
+          topicPreference: topicPrefs.get(topic.toLowerCase()) ?? 'neutral',
+        };
+      });
+  }
+
+  /* =========================================================================
+     PHASE 2 — SPRINT 5: SPARKS (TURN CONTENT INTO CONNECTION) & THREADS
+     ========================================================================= */
+  createSpark(
+    creatorId: string,
+    input: {
+      originPostId?: string;
+      crewId?: string;
+      sidequestId?: string;
+      title: string;
+      prompt?: string;
+      activityType?: 'discussion' | 'poll' | 'hangout' | 'activity' | 'plan';
+      visibility?: 'private' | 'request_to_join' | 'public';
+      pollOptions?: string[];
+      proposedTime?: string;
+      inviteUserIds?: string[];
+    },
+  ): ValidationResult<Record<string, unknown>> {
+    const title = (input.title ?? '').trim().slice(0, 120);
+    if (title.length < 2) {
+      return {
+        ok: false,
+        code: 'INVALID_SPARK_TITLE',
+        message: 'Spark title must be at least 2 characters.',
+      };
+    }
+
+    let originOpId: string | null = null;
+    if (input.originPostId) {
+      if (!this.canUserViewScopedPost(creatorId, input.originPostId)) {
+        return {
+          ok: false,
+          code: 'ORIGIN_POST_FORBIDDEN',
+          message: 'Cannot create a Spark from content you are not authorized to view.',
+        };
+      }
+      const post = this.db
+        .prepare(`SELECT author_id FROM scoped_posts WHERE id = ?`)
+        .get(input.originPostId) as { author_id: string } | undefined;
+      originOpId = post?.author_id ?? null;
+    }
+
+    if (input.crewId && !this.isActiveCrewMember(creatorId, input.crewId)) {
+      return {
+        ok: false,
+        code: 'CREW_MEMBERSHIP_REQUIRED',
+        message: 'Must be an active member of the Crew to Spark to it.',
+      };
+    }
+    if (input.sidequestId && !this.isActiveSideQuestMember(creatorId, input.sidequestId)) {
+      return {
+        ok: false,
+        code: 'SIDEQUEST_MEMBERSHIP_REQUIRED',
+        message: 'Must be an active member of the SideQuest to Spark to it.',
+      };
+    }
+
+    const sparkId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const visibility = input.visibility ?? 'private';
+
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO sparks (
+             id, creator_id, origin_post_id, origin_op_id, crew_id, sidequest_id,
+             title, prompt, activity_type, visibility, poll_options_json, proposed_time, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          sparkId,
+          creatorId,
+          input.originPostId ?? null,
+          originOpId,
+          input.crewId ?? null,
+          input.sidequestId ?? null,
+          title,
+          (input.prompt ?? '').trim().slice(0, 500),
+          input.activityType ?? 'discussion',
+          visibility,
+          JSON.stringify(input.pollOptions ?? []),
+          input.proposedTime ?? null,
+          nowIso,
+        );
+
+      this.db
+        .prepare(
+          `INSERT INTO spark_participants (spark_id, user_id, role, status, op_approved, host_approved, joined_at)
+           VALUES (?, ?, 'host', 'active', 1, 1, ?)`,
+        )
+        .run(sparkId, creatorId, nowIso);
+
+      for (const uid of input.inviteUserIds ?? []) {
+        if (uid && uid !== creatorId && !this.isBlockedEitherWay(creatorId, uid)) {
+          this.db
+            .prepare(
+              `INSERT OR IGNORE INTO spark_participants (spark_id, user_id, role, status, op_approved, host_approved, joined_at)
+               VALUES (?, ?, 'participant', 'active', 1, 1, ?)`,
+            )
+            .run(sparkId, uid, nowIso);
+        }
+      }
+      this.db.exec('COMMIT');
+      return {
+        ok: true,
+        data: {
+          id: sparkId,
+          title,
+          activityType: input.activityType ?? 'discussion',
+          visibility,
+        },
+      };
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  canAccessSpark(userId: string, sparkId: string): boolean {
+    const spark = this.db.prepare(`SELECT * FROM sparks WHERE id = ?`).get(sparkId) as
+      Record<string, unknown> | undefined;
+    if (!spark) return false;
+    if (String(spark.creator_id) === userId) return true;
+    if (this.isBlockedEitherWay(userId, String(spark.creator_id))) return false;
+
+    const part = this.db
+      .prepare(
+        `SELECT status, op_approved, host_approved FROM spark_participants
+         WHERE spark_id = ? AND user_id = ?`,
+      )
+      .get(sparkId, userId) as
+      { status: string; op_approved: number; host_approved: number } | undefined;
+    if (part && part.status === 'active' && part.op_approved === 1 && part.host_approved === 1) {
+      return true;
+    }
+
+    if (spark.visibility === 'public') return true;
+    if (spark.crew_id && this.isActiveCrewMember(userId, String(spark.crew_id))) return true;
+    if (spark.sidequest_id && this.isActiveSideQuestMember(userId, String(spark.sidequest_id))) {
+      return true;
+    }
+    return false;
+  }
+
+  listSparksForUser(userId: string): Array<Record<string, unknown>> {
+    const rows = this.db
+      .prepare(
+        `SELECT s.*, p.username AS creatorUsername, p.display_name AS creatorDisplayName
+         FROM sparks s JOIN profiles p ON p.id = s.creator_id
+         ORDER BY s.created_at DESC LIMIT 50`,
+      )
+      .all() as Array<Record<string, unknown>>;
+
+    return rows
+      .filter((s) => {
+        const sid = String(s.id);
+        if (this.canAccessSpark(userId, sid)) return true;
+        // Request-to-Join Sparks expose an authorized preview to discoverers
+        return s.visibility === 'request_to_join';
+      })
+      .map((s) => {
+        const sid = String(s.id);
+        const hasFullAccess = this.canAccessSpark(userId, sid);
+        return {
+          id: sid,
+          title: s.title,
+          prompt: hasFullAccess ? s.prompt : 'Authorized preview — request to join this Spark',
+          activityType: s.activity_type,
+          visibility: s.visibility,
+          creatorId: s.creator_id,
+          creatorUsername: s.creatorUsername,
+          creatorDisplayName: s.creatorDisplayName,
+          proposedTime: s.proposed_time,
+          hasFullAccess,
+        };
+      });
+  }
+
+  getSparkDetails(viewerId: string, sparkId: string): ValidationResult<Record<string, unknown>> {
+    if (!this.canAccessSpark(viewerId, sparkId)) {
+      return {
+        ok: false,
+        code: 'SPARK_ACCESS_DENIED',
+        message: 'You must be an approved participant to access this Spark discussion.',
+      };
+    }
+    const spark = this.db
+      .prepare(
+        `SELECT s.*, p.username AS creatorUsername, p.display_name AS creatorDisplayName
+         FROM sparks s JOIN profiles p ON p.id = s.creator_id WHERE s.id = ?`,
+      )
+      .get(sparkId) as Record<string, unknown> | undefined;
+    if (!spark) return { ok: false, code: 'NOT_FOUND', message: 'Spark not found.' };
+
+    const messages = this.db
+      .prepare(
+        `SELECT sm.*, p.username, p.display_name AS displayName
+         FROM spark_messages sm JOIN profiles p ON p.id = sm.sender_id
+         WHERE sm.spark_id = ? ORDER BY sm.created_at ASC`,
+      )
+      .all(sparkId) as Array<Record<string, unknown>>;
+
+    const participants = this.db
+      .prepare(
+        `SELECT sp.*, p.username, p.display_name AS displayName
+         FROM spark_participants sp JOIN profiles p ON p.id = sp.user_id
+         WHERE sp.spark_id = ?`,
+      )
+      .all(sparkId) as Array<Record<string, unknown>>;
+
+    // CRITICAL ISOLATION RULE (Section 9):
+    // Do NOT expose originating Crew or SideQuest member lists, messages, or history inside a Spark!
+    return {
+      ok: true,
+      data: {
+        id: spark.id,
+        title: spark.title,
+        prompt: spark.prompt,
+        activityType: spark.activity_type,
+        visibility: spark.visibility,
+        pollOptions: JSON.parse(String(spark.poll_options_json ?? '[]')),
+        proposedTime: spark.proposed_time,
+        creatorId: spark.creator_id,
+        creatorUsername: spark.creatorUsername,
+        originOpId: spark.origin_op_id,
+        messages,
+        participants,
+      },
+    };
+  }
+
+  requestToJoinSpark(requesterId: string, sparkId: string): ValidationResult<{ status: string }> {
+    const spark = this.db.prepare(`SELECT * FROM sparks WHERE id = ?`).get(sparkId) as
+      Record<string, unknown> | undefined;
+    if (!spark) return { ok: false, code: 'NOT_FOUND', message: 'Spark not found.' };
+    if (spark.visibility === 'private') {
+      return {
+        ok: false,
+        code: 'SPARK_PRIVATE',
+        message: 'Private Sparks are accessible only to invited participants.',
+      };
+    }
+
+    const hostId = String(spark.creator_id);
+    const originOpId = spark.origin_op_id ? String(spark.origin_op_id) : hostId;
+    const needsSeparateOpApproval = originOpId !== hostId;
+    const nowIso = new Date().toISOString();
+
+    this.db
+      .prepare(
+        `INSERT INTO spark_participants (spark_id, user_id, role, status, op_approved, host_approved, joined_at)
+         VALUES (?, ?, 'external_guest', ?, ?, 0, ?)
+         ON CONFLICT(spark_id, user_id) DO NOTHING`,
+      )
+      .run(
+        sparkId,
+        requesterId,
+        needsSeparateOpApproval ? 'pending_op' : 'pending_host',
+        needsSeparateOpApproval ? 0 : 1,
+        nowIso,
+      );
+
+    this.createNotification(
+      hostId,
+      requesterId,
+      'spark_join_request',
+      sparkId,
+      'Spark Participation Request',
+      `requested to join your Spark "${String(spark.title)}".`,
+    );
+    if (needsSeparateOpApproval) {
+      this.createNotification(
+        originOpId,
+        requesterId,
+        'spark_op_approval_request',
+        sparkId,
+        'Spark OP Audience Expansion Request',
+        `requested OP permission to participate in a Spark based on your post.`,
+      );
+    }
+
+    return {
+      ok: true,
+      data: { status: needsSeparateOpApproval ? 'pending_op' : 'pending_host' },
+    };
+  }
+
+  respondSparkJoinRequest(
+    actorId: string,
+    sparkId: string,
+    targetUserId: string,
+    decision: 'approve' | 'decline',
+  ): ValidationResult<{ status: string }> {
+    const spark = this.db.prepare(`SELECT * FROM sparks WHERE id = ?`).get(sparkId) as
+      Record<string, unknown> | undefined;
+    if (!spark) return { ok: false, code: 'NOT_FOUND', message: 'Spark not found.' };
+
+    const hostId = String(spark.creator_id);
+    const originOpId = spark.origin_op_id ? String(spark.origin_op_id) : hostId;
+    if (actorId !== hostId && actorId !== originOpId) {
+      return {
+        ok: false,
+        code: 'FORBIDDEN',
+        message: 'Only the Spark owner or Original Poster (OP) can approve participation.',
+      };
+    }
+
+    if (decision === 'decline') {
+      this.db
+        .prepare(`DELETE FROM spark_participants WHERE spark_id = ? AND user_id = ?`)
+        .run(sparkId, targetUserId);
+      return { ok: true, data: { status: 'declined' } };
+    }
+
+    if (actorId === originOpId) {
+      this.db
+        .prepare(`UPDATE spark_participants SET op_approved = 1 WHERE spark_id = ? AND user_id = ?`)
+        .run(sparkId, targetUserId);
+    }
+    if (actorId === hostId) {
+      this.db
+        .prepare(
+          `UPDATE spark_participants SET host_approved = 1 WHERE spark_id = ? AND user_id = ?`,
+        )
+        .run(sparkId, targetUserId);
+    }
+
+    const updated = this.db
+      .prepare(
+        `SELECT op_approved, host_approved FROM spark_participants WHERE spark_id = ? AND user_id = ?`,
+      )
+      .get(sparkId, targetUserId) as { op_approved: number; host_approved: number } | undefined;
+
+    if (updated && updated.op_approved === 1 && updated.host_approved === 1) {
+      this.db
+        .prepare(
+          `UPDATE spark_participants SET status = 'active' WHERE spark_id = ? AND user_id = ?`,
+        )
+        .run(sparkId, targetUserId);
+      return { ok: true, data: { status: 'active' } };
+    }
+    return { ok: true, data: { status: 'pending_remaining_approval' } };
+  }
+
+  postSparkMessage(
+    senderId: string,
+    sparkId: string,
+    body: string,
+    voteOption?: string,
+  ): ValidationResult<Record<string, unknown>> {
+    if (!this.canAccessSpark(senderId, sparkId)) {
+      return {
+        ok: false,
+        code: 'SPARK_ACCESS_DENIED',
+        message: 'You are not an authorized participant of this Spark.',
+      };
+    }
+    const clean = (body ?? '').trim().slice(0, 1500);
+    if (!clean) return { ok: false, code: 'EMPTY_MESSAGE', message: 'Message cannot be empty.' };
+
+    const msgId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO spark_messages (id, spark_id, sender_id, body, vote_option, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(msgId, sparkId, senderId, clean, voteOption ?? null, nowIso);
+    return {
+      ok: true,
+      data: {
+        id: msgId,
+        sparkId,
+        senderId,
+        body: clean,
+        voteOption: voteOption ?? null,
+        createdAt: nowIso,
+      },
+    };
+  }
+
+  /* =========================================================================
+     FOCUSED DISCUSSION THREADS & GRADUATION TO SIDEQUEST (Section 10)
+     ========================================================================= */
+  private canAccessThreadScope(
+    userId: string,
+    scopeType: 'crew' | 'sidequest' | 'conversation',
+    scopeId: string,
+  ): boolean {
+    if (scopeType === 'crew') return this.isActiveCrewMember(userId, scopeId);
+    if (scopeType === 'sidequest') return this.isActiveSideQuestMember(userId, scopeId);
+    if (scopeType === 'conversation') {
+      return this.getActiveConversationMemberIds(scopeId).includes(userId);
+    }
+    return false;
+  }
+
+  createDiscussionThread(
+    creatorId: string,
+    input: {
+      scopeType: 'crew' | 'sidequest' | 'conversation';
+      scopeId: string;
+      title: string;
+      initialMessage?: string;
+    },
+  ): ValidationResult<Record<string, unknown>> {
+    if (!this.canAccessThreadScope(creatorId, input.scopeType, input.scopeId)) {
+      return {
+        ok: false,
+        code: 'THREAD_SCOPE_FORBIDDEN',
+        message: 'You do not have access to create a Thread in this space.',
+      };
+    }
+    const title = (input.title ?? '').trim().slice(0, 120);
+    if (title.length < 2) {
+      return { ok: false, code: 'INVALID_TITLE', message: 'Thread title is too short.' };
+    }
+    const threadId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO discussion_threads (id, scope_type, scope_id, title, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(threadId, input.scopeType, input.scopeId, title, creatorId, nowIso);
+
+    if (input.initialMessage?.trim()) {
+      this.postThreadMessage(creatorId, threadId, input.initialMessage.trim());
+    }
+    return {
+      ok: true,
+      data: {
+        id: threadId,
+        scopeType: input.scopeType,
+        scopeId: input.scopeId,
+        title,
+        createdAt: nowIso,
+      },
+    };
+  }
+
+  listDiscussionThreads(
+    viewerId: string,
+    scopeType: 'crew' | 'sidequest' | 'conversation',
+    scopeId: string,
+  ): Array<Record<string, unknown>> {
+    if (!this.canAccessThreadScope(viewerId, scopeType, scopeId)) return [];
+    const threads = this.db
+      .prepare(
+        `SELECT dt.*, p.username AS creatorUsername
+         FROM discussion_threads dt JOIN profiles p ON p.id = dt.created_by
+         WHERE dt.scope_type = ? AND dt.scope_id = ?
+         ORDER BY dt.created_at DESC`,
+      )
+      .all(scopeType, scopeId) as Array<Record<string, unknown>>;
+
+    return threads.map((t) => {
+      const messages = this.db
+        .prepare(
+          `SELECT tm.*, p.username, p.display_name AS displayName
+           FROM thread_messages tm JOIN profiles p ON p.id = tm.sender_id
+           WHERE tm.thread_id = ? ORDER BY tm.created_at ASC`,
+        )
+        .all(String(t.id));
+      return { ...t, messages };
+    });
+  }
+
+  postThreadMessage(
+    senderId: string,
+    threadId: string,
+    body: string,
+    replyToId?: string,
+  ): ValidationResult<Record<string, unknown>> {
+    const thread = this.db
+      .prepare(`SELECT * FROM discussion_threads WHERE id = ?`)
+      .get(threadId) as
+      { scope_type: 'crew' | 'sidequest' | 'conversation'; scope_id: string } | undefined;
+    if (!thread || !this.canAccessThreadScope(senderId, thread.scope_type, thread.scope_id)) {
+      return { ok: false, code: 'FORBIDDEN', message: 'Access denied to this discussion thread.' };
+    }
+    const clean = (body ?? '').trim().slice(0, 1500);
+    if (!clean) return { ok: false, code: 'EMPTY_MESSAGE', message: 'Reply cannot be empty.' };
+
+    const msgId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO thread_messages (id, thread_id, sender_id, reply_to_id, body, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(msgId, threadId, senderId, replyToId ?? null, clean, nowIso);
+    return {
+      ok: true,
+      data: { id: msgId, threadId, senderId, body: clean, createdAt: nowIso },
+    };
+  }
+
+  /**
+   * Section 10: When a conversation/thread evolves into a separate community, allow participants
+   * to explicitly create a SideQuest WITHOUT automatically migrating prior messages or attachments.
+   */
+  graduateThreadToSideQuest(
+    actorId: string,
+    threadId: string,
+    name: string,
+    inviteUsernamesOrIds?: string[],
+  ): ValidationResult<Record<string, unknown>> {
+    const thread = this.db
+      .prepare(`SELECT * FROM discussion_threads WHERE id = ?`)
+      .get(threadId) as { scope_type: string; scope_id: string; title: string } | undefined;
+    if (!thread) return { ok: false, code: 'NOT_FOUND', message: 'Thread not found.' };
+
+    let parentCrewId = '';
+    let parentSideQuestId: string | undefined;
+    if (thread.scope_type === 'crew') {
+      parentCrewId = thread.scope_id;
+    } else if (thread.scope_type === 'sidequest') {
+      const sq = this.db
+        .prepare(`SELECT parent_crew_id FROM sidequests WHERE id = ?`)
+        .get(thread.scope_id) as { parent_crew_id: string } | undefined;
+      if (!sq) return { ok: false, code: 'NOT_FOUND', message: 'Parent SideQuest not found.' };
+      parentCrewId = sq.parent_crew_id;
+      parentSideQuestId = thread.scope_id;
+    } else {
+      return {
+        ok: false,
+        code: 'CREW_THREAD_REQUIRED',
+        message: 'Only Crew or SideQuest threads can branch into a new SideQuest.',
+      };
+    }
+
+    return this.createSideQuest(actorId, {
+      parentCrewId,
+      parentSideQuestId,
+      name: name || `${thread.title} SideQuest`,
+      purpose: `Branched from thread "${thread.title}" (clean history — zero auto-migrated messages per OP privacy rules).`,
+      inviteUsernamesOrIds,
+    });
+  }
+
+  /* =========================================================================
+     PHASE 2 — SPRINT 6: VIBE CHECK (CONTEXTUAL GEN Z SLANG ASSISTANT)
+     ========================================================================= */
+  listVibeCheckTerms(userId: string, searchQuery?: string): Array<Record<string, unknown>> {
+    const q = (searchQuery ?? '').trim().toLowerCase();
+    const bookmarkedSet = new Set(
+      (
+        this.db
+          .prepare(`SELECT term_slug FROM vibe_check_bookmarks WHERE user_id = ?`)
+          .all(userId) as Array<{ term_slug: string }>
+      ).map((r) => r.term_slug),
+    );
+
+    const rows = this.db.prepare(`SELECT * FROM vibe_check_terms ORDER BY term ASC`).all() as Array<
+      Record<string, unknown>
+    >;
+
+    return rows
+      .filter(
+        (r) =>
+          !q ||
+          String(r.term).toLowerCase().includes(q) ||
+          String(r.primary_meaning).toLowerCase().includes(q) ||
+          String(r.alternate_context).toLowerCase().includes(q),
+      )
+      .map((r) => ({
+        slug: r.slug,
+        term: r.term,
+        primaryMeaning: r.primary_meaning,
+        alternateContext: r.alternate_context,
+        exampleUsage: r.example_usage,
+        category: r.category,
+        isBookmarked: bookmarkedSet.has(String(r.slug)),
+      }));
+  }
+
+  detectVibeCheckInText(text: string): Array<{
+    slug: string;
+    term: string;
+    primaryMeaning: string;
+    alternateContext: string;
+  }> {
+    const lower = (text ?? '').toLowerCase();
+    if (!lower) return [];
+    const terms = this.db
+      .prepare(`SELECT slug, term, primary_meaning, alternate_context FROM vibe_check_terms`)
+      .all() as Array<{
+      slug: string;
+      term: string;
+      primary_meaning: string;
+      alternate_context: string;
+    }>;
+
+    return terms
+      .filter((t) => lower.includes(t.term.toLowerCase()))
+      .map((t) => ({
+        slug: t.slug,
+        term: t.term,
+        primaryMeaning: t.primary_meaning,
+        alternateContext: t.alternate_context,
+      }));
+  }
+
+  toggleVibeCheckBookmark(
+    userId: string,
+    termSlug: string,
+  ): ValidationResult<{ bookmarked: boolean }> {
+    const existing = this.db
+      .prepare(`SELECT 1 FROM vibe_check_bookmarks WHERE user_id = ? AND term_slug = ?`)
+      .get(userId, termSlug);
+    if (existing) {
+      this.db
+        .prepare(`DELETE FROM vibe_check_bookmarks WHERE user_id = ? AND term_slug = ?`)
+        .run(userId, termSlug);
+      return { ok: true, data: { bookmarked: false } };
+    }
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO vibe_check_bookmarks (user_id, term_slug, created_at) VALUES (?, ?, ?)`,
+      )
+      .run(userId, termSlug, new Date().toISOString());
+    return { ok: true, data: { bookmarked: true } };
+  }
+
+  suggestVibeCheckTerm(
+    userId: string,
+    input: { term: string; meaning: string; exampleUsage?: string },
+  ): ValidationResult<{ id: string }> {
+    const term = (input.term ?? '').trim().slice(0, 60);
+    const meaning = (input.meaning ?? '').trim().slice(0, 300);
+    if (term.length < 2 || meaning.length < 4) {
+      return {
+        ok: false,
+        code: 'INVALID_SUGGESTION',
+        message: 'Term and meaning are required.',
+      };
+    }
+    const id = crypto.randomUUID();
+    this.db
+      .prepare(
+        `INSERT INTO vibe_check_suggestions (id, user_id, term, meaning, example_usage, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        userId,
+        term,
+        meaning,
+        (input.exampleUsage ?? '').trim().slice(0, 240),
+        new Date().toISOString(),
+      );
+    return { ok: true, data: { id } };
   }
 }

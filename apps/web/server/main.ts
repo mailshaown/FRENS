@@ -268,11 +268,13 @@ export function startFrensServer(opts?: { port?: number; dataDir?: string }) {
 
         if (pathname === '/api/me' && method === 'GET') {
           const profile = frensDb.getProfileForViewer(auth.userId, auth.userId);
+          const profileVibes = frensDb.getProfileVibesForViewer(auth.userId, auth.userId);
           const settings = frensDb.getSettingsBundle(auth.userId);
           const rels = frensDb.listRelationships(auth.userId);
           const notifications = frensDb.listNotifications(auth.userId);
           const totp = frensDb.getTotpStatus(auth.userId);
           const sessions = frensDb.listActiveSessions(auth.userId, auth.sessionId);
+          const opSharing = frensDb.listOpSharingDashboard(auth.userId);
           return sendJson(res, 200, {
             ok: true,
             data: {
@@ -282,13 +284,30 @@ export function startFrensServer(opts?: { port?: number; dataDir?: string }) {
               accountStatus: auth.accountStatus,
               adminRole: auth.adminRole,
               profile,
+              profileVibes,
               ...settings,
               totp,
               sessions,
+              opSharing,
               relationships: rels,
               notifications,
             },
           });
+        }
+
+        if (pathname === '/api/me/profile-vibes' && method === 'PATCH') {
+          const body = await readJsonBody(req);
+          const updated = frensDb.updateProfileVibes(
+            auth.userId,
+            body as Parameters<FrensDatabase['updateProfileVibes']>[1],
+          );
+          if (!updated.ok) {
+            return sendJson(res, 400, {
+              ok: false,
+              error: { code: updated.code, message: updated.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: updated.data });
         }
 
         if (pathname === '/api/me/profile' && method === 'PATCH') {
@@ -1058,6 +1077,512 @@ export function startFrensServer(opts?: { port?: number; dataDir?: string }) {
             }
             return sendJson(res, 200, { ok: true, data: toggled.data });
           }
+        }
+
+        /* ===================================================================
+           PHASE 2 REST ENDPOINTS — PROFILE VIBES, CREWS, SIDEQUESTS,
+           OP-CONTROLLED SHARING, THE LOOP, SPARKS, THREADS & VIBE CHECK
+           =================================================================== */
+        if (pathname.startsWith('/api/profile-vibes/') && method === 'GET') {
+          const handle = decodeURIComponent(pathname.slice('/api/profile-vibes/'.length));
+          const pv = frensDb.getProfileVibesForViewer(auth.userId, handle);
+          if (!pv) {
+            return sendJson(res, 404, {
+              ok: false,
+              error: { code: 'USER_NOT_FOUND', message: 'Profile Vibes not found.' },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: pv });
+        }
+
+        // Crews (Main Social Communities)
+        if (pathname === '/api/crews' && method === 'GET') {
+          return sendJson(res, 200, {
+            ok: true,
+            data: frensDb.listCrewsForUser(auth.userId),
+          });
+        }
+
+        if (pathname === '/api/crews' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const created = frensDb.createCrew(
+            auth.userId,
+            body as Parameters<FrensDatabase['createCrew']>[1],
+          );
+          if (!created.ok) {
+            return sendJson(res, 400, {
+              ok: false,
+              error: { code: created.code, message: created.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: created.data });
+        }
+
+        if (pathname.startsWith('/api/crews/') && method === 'GET') {
+          const crewId = decodeURIComponent(pathname.slice('/api/crews/'.length));
+          const details = frensDb.getCrewDetails(auth.userId, crewId);
+          if (!details.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: details.code, message: details.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: details.data });
+        }
+
+        if (
+          pathname.startsWith('/api/crews/') &&
+          pathname.endsWith('/membership') &&
+          method === 'POST'
+        ) {
+          const crewId = decodeURIComponent(
+            pathname.slice('/api/crews/'.length, -'/membership'.length),
+          );
+          const body = await readJsonBody(req);
+          const act = frensDb.inviteOrJoinCrew(
+            auth.userId,
+            crewId,
+            body as Parameters<FrensDatabase['inviteOrJoinCrew']>[2],
+          );
+          if (!act.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: act.code, message: act.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: act.data });
+        }
+
+        if (
+          pathname.startsWith('/api/crews/') &&
+          pathname.endsWith('/respond') &&
+          method === 'POST'
+        ) {
+          const crewId = decodeURIComponent(
+            pathname.slice('/api/crews/'.length, -'/respond'.length),
+          );
+          const body = await readJsonBody(req);
+          const resp = frensDb.respondCrewMembership(
+            auth.userId,
+            crewId,
+            String(body.targetUserId ?? auth.userId),
+            body.decision as 'accept' | 'decline',
+          );
+          if (!resp.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: resp.code, message: resp.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: resp.data });
+        }
+
+        // SideQuests (Private Circles Within Circles)
+        if (pathname === '/api/sidequests' && method === 'GET') {
+          const parentCrewId = urlObj.searchParams.get('parentCrewId') ?? undefined;
+          return sendJson(res, 200, {
+            ok: true,
+            data: { sidequests: frensDb.listSideQuestsForUser(auth.userId, parentCrewId) },
+          });
+        }
+
+        if (pathname === '/api/sidequests' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const sq = frensDb.createSideQuest(
+            auth.userId,
+            body as Parameters<FrensDatabase['createSideQuest']>[1],
+          );
+          if (!sq.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: sq.code, message: sq.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: sq.data });
+        }
+
+        if (pathname.startsWith('/api/sidequests/') && method === 'GET') {
+          const sqId = decodeURIComponent(pathname.slice('/api/sidequests/'.length));
+          const details = frensDb.getSideQuestDetails(auth.userId, sqId);
+          if (!details.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: details.code, message: details.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: details.data });
+        }
+
+        if (
+          pathname.startsWith('/api/sidequests/') &&
+          pathname.endsWith('/invite') &&
+          method === 'POST'
+        ) {
+          const sqId = decodeURIComponent(
+            pathname.slice('/api/sidequests/'.length, -'/invite'.length),
+          );
+          const body = await readJsonBody(req);
+          const inv = frensDb.inviteToSideQuest(
+            auth.userId,
+            sqId,
+            String(body.targetUsernameOrId ?? ''),
+          );
+          if (!inv.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: inv.code, message: inv.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: inv.data });
+        }
+
+        if (
+          pathname.startsWith('/api/sidequests/') &&
+          pathname.endsWith('/respond') &&
+          method === 'POST'
+        ) {
+          const sqId = decodeURIComponent(
+            pathname.slice('/api/sidequests/'.length, -'/respond'.length),
+          );
+          const body = await readJsonBody(req);
+          const resp = frensDb.respondSideQuestInvite(
+            auth.userId,
+            sqId,
+            body.decision as 'accept' | 'decline',
+          );
+          if (!resp.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: resp.code, message: resp.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: resp.data });
+        }
+
+        // Scoped Posts & OP-Controlled Sharing
+        if (pathname === '/api/scoped-posts' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const post = frensDb.createScopedPost(
+            auth.userId,
+            body as Parameters<FrensDatabase['createScopedPost']>[1],
+          );
+          if (!post.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: post.code, message: post.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: post.data });
+        }
+
+        if (pathname.startsWith('/api/scoped-posts/') && method === 'GET') {
+          const postId = decodeURIComponent(pathname.slice('/api/scoped-posts/'.length));
+          const destType = urlObj.searchParams.get('destinationType') ?? '';
+          const destId = urlObj.searchParams.get('destinationId') ?? '';
+          const via =
+            destType && destId ? { destinationType: destType, destinationId: destId } : undefined;
+          const post = frensDb.getScopedPostForViewer(auth.userId, postId, via);
+          if (!post.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: post.code, message: post.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: post.data });
+        }
+
+        if (pathname === '/api/sharing' && method === 'GET') {
+          return sendJson(res, 200, {
+            ok: true,
+            data: frensDb.listOpSharingDashboard(auth.userId),
+          });
+        }
+
+        if (pathname === '/api/sharing/request' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const reqShare = frensDb.requestPostShare(
+            auth.userId,
+            body as Parameters<FrensDatabase['requestPostShare']>[1],
+          );
+          if (!reqShare.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: reqShare.code, message: reqShare.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: reqShare.data });
+        }
+
+        if (pathname === '/api/sharing/respond' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const resp = frensDb.respondSharingRequest(
+            auth.userId,
+            String(body.requestId ?? ''),
+            body.decision as 'approve' | 'decline',
+          );
+          if (!resp.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: resp.code, message: resp.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: resp.data });
+        }
+
+        if (pathname === '/api/sharing/revoke' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const rev = frensDb.revokeSharingGrant(auth.userId, String(body.grantId ?? ''));
+          if (!rev.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: rev.code, message: rev.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: rev.data });
+        }
+
+        // The Loop (Intelligent Discovery Feed)
+        if (pathname === '/api/loop' && method === 'GET') {
+          const view = (urlObj.searchParams.get('view') ?? 'for_your_vibe') as Parameters<
+            FrensDatabase['getLoopFeed']
+          >[1];
+          return sendJson(res, 200, {
+            ok: true,
+            data: { items: frensDb.getLoopFeed(auth.userId, view) },
+          });
+        }
+
+        if (pathname === '/api/loop/preferences' && method === 'POST') {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, {
+            ok: true,
+            data: frensDb.setLoopTopicPreference(
+              auth.userId,
+              String(body.topicSlug ?? 'general'),
+              body.preference as 'more' | 'less' | 'not_my_vibe' | 'muted',
+            ),
+          });
+        }
+
+        // Sparks (Turn Content Into Connection)
+        if (pathname === '/api/sparks' && method === 'GET') {
+          return sendJson(res, 200, {
+            ok: true,
+            data: { sparks: frensDb.listSparksForUser(auth.userId) },
+          });
+        }
+
+        if (pathname === '/api/sparks' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const created = frensDb.createSpark(
+            auth.userId,
+            body as Parameters<FrensDatabase['createSpark']>[1],
+          );
+          if (!created.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: created.code, message: created.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: created.data });
+        }
+
+        if (
+          pathname.startsWith('/api/sparks/') &&
+          pathname.endsWith('/join') &&
+          method === 'POST'
+        ) {
+          const sparkId = decodeURIComponent(
+            pathname.slice('/api/sparks/'.length, -'/join'.length),
+          );
+          const joinRes = frensDb.requestToJoinSpark(auth.userId, sparkId);
+          if (!joinRes.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: joinRes.code, message: joinRes.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: joinRes.data });
+        }
+
+        if (
+          pathname.startsWith('/api/sparks/') &&
+          pathname.endsWith('/respond') &&
+          method === 'POST'
+        ) {
+          const sparkId = decodeURIComponent(
+            pathname.slice('/api/sparks/'.length, -'/respond'.length),
+          );
+          const body = await readJsonBody(req);
+          const resp = frensDb.respondSparkJoinRequest(
+            auth.userId,
+            sparkId,
+            String(body.targetUserId ?? ''),
+            body.decision as 'approve' | 'decline',
+          );
+          if (!resp.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: resp.code, message: resp.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: resp.data });
+        }
+
+        if (
+          pathname.startsWith('/api/sparks/') &&
+          pathname.endsWith('/messages') &&
+          method === 'POST'
+        ) {
+          const sparkId = decodeURIComponent(
+            pathname.slice('/api/sparks/'.length, -'/messages'.length),
+          );
+          const body = await readJsonBody(req);
+          const msg = frensDb.postSparkMessage(
+            auth.userId,
+            sparkId,
+            String(body.body ?? ''),
+            body.voteOption ? String(body.voteOption) : undefined,
+          );
+          if (!msg.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: msg.code, message: msg.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: msg.data });
+        }
+
+        if (pathname.startsWith('/api/sparks/') && method === 'GET') {
+          const sparkId = decodeURIComponent(pathname.slice('/api/sparks/'.length));
+          const details = frensDb.getSparkDetails(auth.userId, sparkId);
+          if (!details.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: details.code, message: details.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: details.data });
+        }
+
+        // Focused Discussion Threads & SideQuest Graduation
+        if (pathname === '/api/threads' && method === 'GET') {
+          const scopeType = (urlObj.searchParams.get('scopeType') ?? 'crew') as
+            'crew' | 'sidequest' | 'conversation';
+          const scopeId = urlObj.searchParams.get('scopeId') ?? '';
+          return sendJson(res, 200, {
+            ok: true,
+            data: { threads: frensDb.listDiscussionThreads(auth.userId, scopeType, scopeId) },
+          });
+        }
+
+        if (pathname === '/api/threads' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const created = frensDb.createDiscussionThread(
+            auth.userId,
+            body as Parameters<FrensDatabase['createDiscussionThread']>[1],
+          );
+          if (!created.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: created.code, message: created.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: created.data });
+        }
+
+        if (
+          pathname.startsWith('/api/threads/') &&
+          pathname.endsWith('/messages') &&
+          method === 'POST'
+        ) {
+          const threadId = decodeURIComponent(
+            pathname.slice('/api/threads/'.length, -'/messages'.length),
+          );
+          const body = await readJsonBody(req);
+          const msg = frensDb.postThreadMessage(
+            auth.userId,
+            threadId,
+            String(body.body ?? ''),
+            body.replyToId ? String(body.replyToId) : undefined,
+          );
+          if (!msg.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: msg.code, message: msg.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: msg.data });
+        }
+
+        if (
+          pathname.startsWith('/api/threads/') &&
+          pathname.endsWith('/graduate-sidequest') &&
+          method === 'POST'
+        ) {
+          const threadId = decodeURIComponent(
+            pathname.slice('/api/threads/'.length, -'/graduate-sidequest'.length),
+          );
+          const body = await readJsonBody(req);
+          const grad = frensDb.graduateThreadToSideQuest(
+            auth.userId,
+            threadId,
+            String(body.name ?? ''),
+            Array.isArray(body.inviteUsernamesOrIds)
+              ? (body.inviteUsernamesOrIds as string[])
+              : undefined,
+          );
+          if (!grad.ok) {
+            return sendJson(res, 403, {
+              ok: false,
+              error: { code: grad.code, message: grad.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: grad.data });
+        }
+
+        // Vibe Check (Contextual Gen Z Language & Slang Assistant)
+        if (pathname === '/api/vibe-check' && method === 'GET') {
+          const q = urlObj.searchParams.get('q') ?? undefined;
+          return sendJson(res, 200, {
+            ok: true,
+            data: { terms: frensDb.listVibeCheckTerms(auth.userId, q) },
+          });
+        }
+
+        if (pathname === '/api/vibe-check/detect' && method === 'POST') {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, {
+            ok: true,
+            data: { matches: frensDb.detectVibeCheckInText(String(body.text ?? '')) },
+          });
+        }
+
+        if (pathname === '/api/vibe-check/bookmark' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const bm = frensDb.toggleVibeCheckBookmark(auth.userId, String(body.termSlug ?? ''));
+          if (!bm.ok) {
+            return sendJson(res, 400, {
+              ok: false,
+              error: { code: bm.code, message: bm.message },
+            });
+          }
+          return sendJson(res, 200, { ok: true, data: bm.data });
+        }
+
+        if (pathname === '/api/vibe-check/suggest' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const sug = frensDb.suggestVibeCheckTerm(
+            auth.userId,
+            body as Parameters<FrensDatabase['suggestVibeCheckTerm']>[1],
+          );
+          if (!sug.ok) {
+            return sendJson(res, 400, {
+              ok: false,
+              error: { code: sug.code, message: sug.message },
+            });
+          }
+          return sendJson(res, 201, { ok: true, data: sug.data });
         }
 
         return sendJson(res, 404, {

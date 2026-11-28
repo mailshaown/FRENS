@@ -561,4 +561,347 @@ describe('Integration & RLS Security Suite — FrensDatabase', () => {
     const toggled = frensDb.toggleConversationE2ee(elenaId, conv.data.conversationId, true);
     assert.ok(toggled.ok && toggled.data.isE2ee === true);
   });
+
+  it('INT-PHASE2-01: enforces Profile Vibes field-level privacy, Crew & SideQuest parent-lead isolation, OP-Controlled Sharing grants/revocation, The Loop, Sparks containment, Threads graduation, and Vibe Check', () => {
+    const uMaya = frensDb.registerUser({
+      firstName: 'Maya',
+      lastName: 'Chen',
+      dateOfBirth: '1999-05-14',
+      displayName: 'Maya Chen',
+      username: 'maya.p2',
+      email: 'maya.p2@example.edu',
+      password: 'MayaStrongPassword!26',
+      acceptedTerms: true,
+      acknowledgedPrivacy: true,
+    });
+    const uLiam = frensDb.registerUser({
+      firstName: 'Liam',
+      lastName: 'K',
+      dateOfBirth: '2000-08-21',
+      displayName: 'Liam K',
+      username: 'liam.p2',
+      email: 'liam.p2@example.edu',
+      password: 'LiamStrongPassword!26',
+      acceptedTerms: true,
+      acknowledgedPrivacy: true,
+    });
+    const uNoah = frensDb.registerUser({
+      firstName: 'Noah',
+      lastName: 'P',
+      dateOfBirth: '2001-01-19',
+      displayName: 'Noah P',
+      username: 'noah.p2',
+      email: 'noah.p2@example.edu',
+      password: 'NoahStrongPassword!26',
+      acceptedTerms: true,
+      acknowledgedPrivacy: true,
+    });
+    const uOutsider = frensDb.registerUser({
+      firstName: 'Aria',
+      lastName: 'Guest',
+      dateOfBirth: '2002-04-03',
+      displayName: 'Aria Guest',
+      username: 'aria.guest',
+      email: 'aria.guest@example.edu',
+      password: 'AriaStrongPassword!26',
+      acceptedTerms: true,
+      acknowledgedPrivacy: true,
+    });
+    assert.ok(uMaya.ok && uLiam.ok && uNoah.ok && uOutsider.ok);
+    const mayaId = uMaya.data.userId;
+    const liamId = uLiam.data.userId;
+    const noahId = uNoah.data.userId;
+    const ariaId = uOutsider.data.userId;
+
+    // 1. Create a Private Crew (default) and a Public Crew
+    const privateCrewRes = frensDb.createCrew(mayaId, {
+      name: "University Class of '98",
+      description: 'Alumni memories and milestones',
+      category: 'Lifestyle',
+    });
+    const publicCrewRes = frensDb.createCrew(mayaId, {
+      name: 'Synth & Photography Collective',
+      description: 'Open creative community',
+      category: 'Photography',
+      visibility: 'public',
+    });
+    assert.ok(privateCrewRes.ok && publicCrewRes.ok);
+    assert.equal(privateCrewRes.data.visibility, 'private', 'Crew visibility defaults to private');
+    const privCrewId = String(privateCrewRes.data.id);
+    const pubCrewId = String(publicCrewRes.data.id);
+
+    // Invite Liam and Noah to the Private Crew and accept
+    assert.equal(
+      frensDb.inviteOrJoinCrew(mayaId, privCrewId, {
+        action: 'invite',
+        targetUsernameOrId: liamId,
+      }).ok,
+      true,
+    );
+    assert.equal(
+      frensDb.inviteOrJoinCrew(mayaId, privCrewId, {
+        action: 'invite',
+        targetUsernameOrId: noahId,
+      }).ok,
+      true,
+    );
+    assert.equal(frensDb.respondCrewMembership(liamId, privCrewId, liamId, 'accept').ok, true);
+    assert.equal(frensDb.respondCrewMembership(noahId, privCrewId, noahId, 'accept').ok, true);
+
+    // 2. SideQuest Creation & Strict Parent Crew Lead Exclusion
+    // Liam (a regular member) creates a SideQuest inside Maya's Crew WITHOUT Maya's approval
+    const sqRes = frensDb.createSideQuest(liamId, {
+      parentCrewId: privCrewId,
+      name: 'Reunion Planning — SideQuest',
+      purpose: 'Surprise rooftop planning circle',
+    });
+    assert.ok(sqRes.ok, 'Any active Crew member can create a SideQuest without Crew Lead approval');
+    const sqId = String(sqRes.data.id);
+
+    // Liam invites Noah (and NOT Maya, the Parent Crew Lead)
+    assert.equal(frensDb.inviteToSideQuest(liamId, sqId, noahId).ok, true);
+    assert.equal(frensDb.respondSideQuestInvite(noahId, sqId, 'accept').ok, true);
+
+    // CRITICAL SECURITY CHECK: Maya (Parent Crew Lead!) must NOT see or access the SideQuest
+    const mayaSideQuests = frensDb.listSideQuestsForUser(mayaId, privCrewId);
+    assert.equal(
+      mayaSideQuests.length,
+      0,
+      'Parent Crew Lead cannot discover uninvited SideQuests branching from their Crew',
+    );
+    const mayaSqAccess = frensDb.getSideQuestDetails(mayaId, sqId);
+    assert.equal(mayaSqAccess.ok, false);
+    if (!mayaSqAccess.ok) {
+      assert.equal(mayaSqAccess.code, 'SIDEQUEST_PRIVATE_BOUNDARY');
+    }
+
+    // 3. Profile Vibes Field-Level Privacy & Zero Private Crew / SideQuest Leakage
+    frensDb.updateProfileVibes(mayaId, {
+      vibePreset: 'Locked In',
+      interests: ['Photography', 'Technology', 'Music'],
+      favoriteMusic: 'Boards of Canada — Music Has the Right to Children',
+      hobbies: '35mm Film & Modular Synths',
+      favoriteGames: 'Outer Wilds',
+      profileEmoji: '⚡',
+      fieldPrivacy: {
+        bio: 'friends',
+        interests: 'public',
+        music: 'friends',
+        crews: 'public',
+      },
+    });
+    const ariaViewsMaya = frensDb.getProfileVibesForViewer(ariaId, 'maya.p2');
+    assert.ok(ariaViewsMaya);
+    assert.equal(
+      ariaViewsMaya.favoriteMusic,
+      '',
+      'Non-friend cannot view friends-only favoriteMusic field',
+    );
+    const visibleCrewIds = (ariaViewsMaya.publicCrews as Array<{ id: string }>).map((c) => c.id);
+    assert.equal(
+      visibleCrewIds.includes(pubCrewId),
+      true,
+      'Public Crew is visible when authorized',
+    );
+    assert.equal(
+      visibleCrewIds.includes(privCrewId),
+      false,
+      'Private Crew membership is NEVER exposed on Profile Vibes',
+    );
+
+    // 4. OP-Controlled Sharing Across Group Boundaries (SideQuest -> Parent Crew)
+    const sqPostRes = frensDb.createScopedPost(liamId, {
+      body: 'Booked the analog photo booth for the Class of 98 rooftop reunion!',
+      scopeType: 'sidequest',
+      scopeId: sqId,
+      visibility: 'sidequest',
+      topicSlug: 'Photography',
+    });
+    assert.ok(sqPostRes.ok);
+    const sqPostId = String(sqPostRes.data.id);
+
+    // Maya (Parent Crew Lead) cannot view the SideQuest post
+    assert.equal(frensDb.canUserViewScopedPost(mayaId, sqPostId), false);
+
+    // Noah requests to share Liam's post from the SideQuest to the Parent Crew
+    const shareReq = frensDb.requestPostShare(noahId, {
+      postId: sqPostId,
+      destinationType: 'crew',
+      destinationId: privCrewId,
+      note: 'Share photo booth update with the whole Class of 98 Crew',
+    });
+    assert.ok(shareReq.ok);
+    assert.equal(shareReq.data.status, 'pending_op_approval');
+
+    // Pending share request does NOT expose the content to Maya
+    assert.equal(
+      frensDb.canUserViewScopedPost(mayaId, sqPostId),
+      false,
+      'Pending sharing request must not expose content before OP approval',
+    );
+
+    // Maya (Parent Crew Lead) attempts to approve the share request -> rejected! Only OP (Liam) can approve
+    const illegalLeadApprove = frensDb.respondSharingRequest(
+      mayaId,
+      shareReq.data.requestId,
+      'approve',
+    );
+    assert.equal(illegalLeadApprove.ok, false);
+    if (!illegalLeadApprove.ok) {
+      assert.equal(
+        illegalLeadApprove.code,
+        'OP_AUTHORITY_ONLY',
+        'Crew Leads cannot override OP content-sharing permissions',
+      );
+    }
+
+    // Liam (the OP) approves the share request -> creates destination-specific SharingGrant
+    const opApprove = frensDb.respondSharingRequest(liamId, shareReq.data.requestId, 'approve');
+    assert.ok(opApprove.ok);
+    assert.ok(opApprove.data.grantId);
+
+    // Now Maya (in the Parent Crew) can view the authorized reference, while Aria (outsider) still cannot!
+    assert.equal(frensDb.canUserViewScopedPost(mayaId, sqPostId), true);
+    assert.equal(frensDb.canUserViewScopedPost(ariaId, sqPostId), false);
+    const crewFeedWithRef = frensDb.listDestinationPostsAndReferences(mayaId, 'crew', privCrewId);
+    assert.equal(
+      crewFeedWithRef.some((p) => p.id === sqPostId && p.isSharedReference === true),
+      true,
+      'Approved SharingGrant renders as a traceable shared reference in the target Crew',
+    );
+
+    // Liam (the OP) revokes the SharingGrant -> Maya immediately loses access!
+    const revokeRes = frensDb.revokeSharingGrant(liamId, String(opApprove.data.grantId));
+    assert.equal(revokeRes.ok, true);
+    assert.equal(
+      frensDb.canUserViewScopedPost(mayaId, sqPostId),
+      false,
+      'OP revocation immediately invalidates access in the destination Crew',
+    );
+
+    // Declined sharing request keeps content inaccessible
+    const shareReq2 = frensDb.requestPostShare(noahId, {
+      postId: sqPostId,
+      destinationType: 'crew',
+      destinationId: privCrewId,
+    });
+    assert.ok(shareReq2.ok);
+    const opDecline = frensDb.respondSharingRequest(liamId, shareReq2.data.requestId, 'decline');
+    assert.ok(opDecline.ok && opDecline.data.status === 'declined');
+    assert.equal(frensDb.canUserViewScopedPost(mayaId, sqPostId), false);
+
+    // 5. The Loop Intelligent Discovery Feed & Controls
+    frensDb.createScopedPost(mayaId, {
+      body: 'Exploring Tokyo neon street photography on 35mm Cinestill 800T',
+      scopeType: 'loop',
+      visibility: 'public',
+      topicSlug: 'Photography',
+    });
+    frensDb.createScopedPost(mayaId, {
+      body: 'Late night Valorant ranked queue warmup',
+      scopeType: 'loop',
+      visibility: 'public',
+      topicSlug: 'Gaming',
+    });
+    frensDb.setLoopTopicPreference(ariaId, 'Gaming', 'muted');
+    const ariaLoop = frensDb.getLoopFeed(ariaId, 'for_your_vibe');
+    assert.equal(
+      ariaLoop.some((p) => String(p.topic_slug).toLowerCase() === 'gaming'),
+      false,
+      'Muted topic is excluded from The Loop',
+    );
+    assert.equal(
+      ariaLoop.some((p) => p.id === sqPostId),
+      false,
+      'Private SideQuest post never leaks into The Loop',
+    );
+    assert.ok(
+      ariaLoop[0]?.whySeeingThis,
+      'Every Loop post includes a Why Am I Seeing This explanation',
+    );
+
+    // 6. Sparks & External Participant Boundary Containment
+    const crewPostRes = frensDb.createScopedPost(mayaId, {
+      body: 'Should we host an analog darkroom workshop this Saturday?',
+      scopeType: 'crew',
+      scopeId: privCrewId,
+      visibility: 'crew',
+      topicSlug: 'Photography',
+    });
+    assert.ok(crewPostRes.ok);
+    const sparkRes = frensDb.createSpark(liamId, {
+      originPostId: String(crewPostRes.data.id),
+      crewId: privCrewId,
+      title: 'Saturday Darkroom Workshop Spark',
+      prompt: 'Planning gear, chemicals, and paper for the darkroom session',
+      activityType: 'hangout',
+      visibility: 'request_to_join',
+      pollOptions: ['Saturday 2PM', 'Sunday 4PM'],
+    });
+    assert.ok(sparkRes.ok);
+    const sparkId = String(sparkRes.data.id);
+
+    // External user (Aria) requests to join the request_to_join Spark
+    const joinSparkReq = frensDb.requestToJoinSpark(ariaId, sparkId);
+    assert.ok(joinSparkReq.ok && joinSparkReq.data.status === 'pending_op');
+    assert.equal(frensDb.canAccessSpark(ariaId, sparkId), false);
+
+    // Because the Spark is based on Maya's post (OP) and hosted by Liam, both approve
+    const hostApprove = frensDb.respondSparkJoinRequest(liamId, sparkId, ariaId, 'approve');
+    assert.ok(hostApprove.ok && hostApprove.data.status === 'pending_remaining_approval');
+    const opSparkApprove = frensDb.respondSparkJoinRequest(mayaId, sparkId, ariaId, 'approve');
+    assert.ok(opSparkApprove.ok && opSparkApprove.data.status === 'active');
+
+    // Aria can now participate in the Spark discussion ONLY — still ZERO access to the originating Private Crew!
+    assert.equal(frensDb.canAccessSpark(ariaId, sparkId), true);
+    assert.equal(
+      frensDb.postSparkMessage(
+        ariaId,
+        sparkId,
+        'Excited to bring Ilford HP5 rolls!',
+        'Saturday 2PM',
+      ).ok,
+      true,
+    );
+    const ariaCrewProbe = frensDb.getCrewDetails(ariaId, privCrewId);
+    assert.equal(
+      ariaCrewProbe.ok,
+      false,
+      'External Spark participant must NOT gain access to the originating private Crew',
+    );
+
+    // 7. Focused Threads & Explicit Graduation to SideQuest (No Auto-Migration of Prior Messages)
+    const threadRes = frensDb.createDiscussionThread(mayaId, {
+      scopeType: 'crew',
+      scopeId: privCrewId,
+      title: 'Film scanner recommendations',
+      initialMessage: 'Looking for a dedicated 35mm Plustek or Nikon Coolscan.',
+    });
+    assert.ok(threadRes.ok);
+    const gradRes = frensDb.graduateThreadToSideQuest(
+      mayaId,
+      String(threadRes.data.id),
+      'Scanner Collective SideQuest',
+      [liamId],
+    );
+    assert.ok(gradRes.ok);
+    const graduatedSq = frensDb.getSideQuestDetails(mayaId, String(gradRes.data.id));
+    assert.ok(graduatedSq.ok);
+    assert.equal(
+      (graduatedSq.data.posts as unknown[]).length,
+      0,
+      'Graduating a Thread to a SideQuest must not automatically copy previous thread messages',
+    );
+
+    // 8. Vibe Check Contextual Gen Z Language Assistant
+    const terms = frensDb.listVibeCheckTerms(mayaId);
+    assert.equal(terms.length >= 14, true, 'All 14 required Gen Z slang expressions are seeded');
+    const detected = frensDb.detectVibeCheckInText(
+      'No cap that analog synth patch ate, bet we run it back!',
+    );
+    const detectedNames = detected.map((d) => d.term);
+    assert.equal(detectedNames.includes('No Cap'), true);
+    assert.equal(detectedNames.includes('Ate'), true);
+    assert.equal(detectedNames.includes('Bet'), true);
+  });
 });

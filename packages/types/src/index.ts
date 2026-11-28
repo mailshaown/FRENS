@@ -5,7 +5,15 @@
 
 export const VIBE_PRESETS = [
   "Vibin'",
+  'Locked In',
   'Lowkey',
+  'Just Vibing',
+  'AFK',
+  'Touching Grass',
+  'In My Era',
+  'Down to Hang',
+  'Do Not Disturb',
+  'Custom Vibe',
   'Busy',
   'Available',
   'In my era',
@@ -17,6 +25,68 @@ export const VIBE_PRESETS = [
 ] as const;
 
 export type VibePreset = (typeof VIBE_PRESETS)[number];
+
+export const PHASE2_INTEREST_TOPICS = [
+  'Gaming',
+  'Music',
+  'Technology',
+  'Artificial Intelligence',
+  'Sports',
+  'Fashion',
+  'Travel',
+  'Food',
+  'Entrepreneurship',
+  'Education',
+  'Photography',
+  'Entertainment',
+  'Memes',
+  'Anime',
+  'Fitness',
+  'Personal Development',
+] as const;
+export type InterestTopic = (typeof PHASE2_INTEREST_TOPICS)[number];
+
+export const CREW_VISIBILITIES = ['private', 'request_to_join', 'public'] as const;
+export type CrewVisibility = (typeof CREW_VISIBILITIES)[number];
+
+export const CREW_ROLES = ['crew_lead', 'admin', 'moderator', 'member'] as const;
+export type CrewRole = (typeof CREW_ROLES)[number];
+
+export const SIDEQUEST_ROLES = ['quest_lead', 'admin', 'member'] as const;
+export type SideQuestRole = (typeof SIDEQUEST_ROLES)[number];
+
+export const SHARING_DESTINATIONS = ['crew', 'sidequest', 'loop_public', 'dm'] as const;
+export type SharingDestinationType = (typeof SHARING_DESTINATIONS)[number];
+
+export const LOOP_FEED_VIEWS = [
+  'for_your_vibe',
+  'following',
+  'my_frens',
+  'my_crews',
+  'explore',
+] as const;
+export type LoopFeedView = (typeof LOOP_FEED_VIEWS)[number];
+
+export const SPARK_VISIBILITIES = ['private', 'request_to_join', 'public'] as const;
+export type SparkVisibility = (typeof SPARK_VISIBILITIES)[number];
+
+export const SPARK_ACTIVITIES = ['discussion', 'poll', 'hangout', 'activity', 'plan'] as const;
+export type SparkActivityType = (typeof SPARK_ACTIVITIES)[number];
+
+export const FRENS_VOCABULARY: Record<string, string> = {
+  Frens: 'Friends and personal connections',
+  'Profile Vibes': 'Personal user profile and digital identity',
+  Crew: 'A main social group or community',
+  SideQuest: 'An independently controlled, invite-only branch of a Crew',
+  Spark: 'Content or an idea transformed into a conversation or activity',
+  'The Loop': 'Personalized social and interest-based discovery feed',
+  OP: 'Original Poster and content-sharing authority',
+  Threads: 'Focused discussions',
+  DMs: 'Direct private messages',
+  'Crew Lead': 'Owner of a Crew',
+  'Quest Lead': 'Owner of a SideQuest',
+  'Vibe Check': 'Optional contextual Gen Z language and slang assistant',
+};
 
 export const VANISH_MODES = ['off', 'view_once', '30s', '1m', '5m', '1h', '24h', '7d'] as const;
 export type VanishMode = (typeof VANISH_MODES)[number];

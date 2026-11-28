@@ -8,17 +8,17 @@
 
 Every action inside `/admin` is gated on both server middleware and PostgreSQL RLS via `public.has_admin_role(...)`.
 
-| Capability | `read_only_analyst` | `support_agent` | `moderator` | `platform_admin` | `super_admin` |
-|---|:---:|:---:|:---:|:---:|:---:|
-| View aggregate operational metrics (no private chats) | Yes | Yes | Yes | Yes | Yes |
-| Search accounts & view permitted account status metadata | No | Yes | Yes | Yes | Yes |
-| View & claim moderation queue cases (`moderation_cases`) | No | Read-Only | Yes | Yes | Yes |
-| Dismiss report / remove reported public or voluntarily-submitted content | No | No | Yes | Yes | Yes |
-| Restrict or temporarily suspend abusive account | No | No | Yes | Yes | Yes |
-| Permanently terminate account or restore suspended account | No | No | No | Yes | Yes |
-| Review appeals & override moderator actions | No | No | No | Yes | Yes |
-| View immutable `admin_audit_logs` | Yes | No | No | Yes | Yes |
-| Grant / revoke `admin_roles` & modify `application_settings` | No | No | No | No | Yes |
+| Capability                                                               | `read_only_analyst` | `support_agent` | `moderator` | `platform_admin` | `super_admin` |
+| ------------------------------------------------------------------------ | :-----------------: | :-------------: | :---------: | :--------------: | :-----------: |
+| View aggregate operational metrics (no private chats)                    |         Yes         |       Yes       |     Yes     |       Yes        |      Yes      |
+| Search accounts & view permitted account status metadata                 |         No          |       Yes       |     Yes     |       Yes        |      Yes      |
+| View & claim moderation queue cases (`moderation_cases`)                 |         No          |    Read-Only    |     Yes     |       Yes        |      Yes      |
+| Dismiss report / remove reported public or voluntarily-submitted content |         No          |       No        |     Yes     |       Yes        |      Yes      |
+| Restrict or temporarily suspend abusive account                          |         No          |       No        |     Yes     |       Yes        |      Yes      |
+| Permanently terminate account or restore suspended account               |         No          |       No        |     No      |       Yes        |      Yes      |
+| Review appeals & override moderator actions                              |         No          |       No        |     No      |       Yes        |      Yes      |
+| View immutable `admin_audit_logs`                                        |         Yes         |       No        |     No      |       Yes        |      Yes      |
+| Grant / revoke `admin_roles` & modify `application_settings`             |         No          |       No        |     No      |        No        |      Yes      |
 
 ---
 
@@ -49,4 +49,5 @@ stateDiagram-v2
 ```
 
 ### Mandatory Audit Trail
+
 Every moderation decision requires a structured `action_type` and a non-empty human-written `reason` (`>= 10` characters), recorded atomically in `admin_audit_logs` (`actor_id`, `actor_role`, `action`, `target_table`, `target_record_id`, `reason`, `created_at`).

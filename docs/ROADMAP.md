@@ -22,6 +22,7 @@ flowchart LR
 ## Phase 2: Community & Rich Media Expansion (Post-MVP Iterations 6–8)
 
 Unlocked strictly after MVP stability, security gates, and stakeholder approval:
+
 1. **Social Feed & Discover (Iteration 6):** Chronological friends-first photo/text/video posts, nested comments, saved posts, and moderated interest communities (Gaming, Music, Art, Tech, Photography, Sports, Lifestyle).
 2. **Full Administration & Analytics Suite (Iteration 7 Expansion):** Appeals center, cohort health telemetry, automated storage quota alerts.
 3. **Voice & Video Communication (Iteration 8):** Push-to-record voice notes with waveform scrubbers; 1:1 WebRTC Voice & Video Calls backed by STUN/Coturn infrastructure after cost/TURN bandwidth approval.
@@ -38,6 +39,7 @@ Unlocked strictly after MVP stability, security gates, and stakeholder approval:
 ## Phase 4: Ethical Future Monetization (`Frens Plus` — Post-MVP Only)
 
 Designed so core messaging, privacy, and friendships remain **100% free, ad-free, and tracker-free**:
+
 - **Frens Plus (Optional Subscription):** Expanded **Memz** high-res cloud vault quota (e.g., 50 GB), custom app icons & profile shader accents, exclusive artist sticker packs, and advanced non-destructive media editing presets.
 - **Creator & Community Supporter Badges:** Optional opt-in community patronage in Discover.
 - **Permanent Non-Monetization Guardrails:** Never sell private messages, never scan DMs for ad targeting, and never gate basic privacy or safety controls behind a paywall.

@@ -5,8 +5,16 @@
  */
 
 const VIBE_OPTIONS = [
-  "Vibin'",
+  'Locked In',
   'Lowkey',
+  'Just Vibing',
+  'AFK',
+  'Touching Grass',
+  'In My Era',
+  'Down to Hang',
+  'Do Not Disturb',
+  'Custom Vibe',
+  "Vibin'",
   'Busy',
   'Available',
   'In my era',
@@ -15,6 +23,25 @@ const VIBE_OPTIONS = [
   'Do not disturb',
   'Touching grass',
   'Offline',
+];
+
+const PHASE2_TOPICS = [
+  'Gaming',
+  'Technology',
+  'Music',
+  'Photography',
+  'Travel',
+  'Food',
+  'Art',
+  'Sports',
+  'Education',
+  'Lifestyle',
+  'Movies & TV',
+  'Fitness',
+  'Fashion',
+  'Books',
+  'Cars',
+  'Memes & Culture',
 ];
 
 const REPORT_CATS = [
@@ -59,7 +86,25 @@ const appState = {
   searchResults: [],
   searchQuery: '',
   adminData: null,
-  activeTab: 'chats', // 'chats' | 'frens' | 'camera' | 'moments' | 'discover' | 'profile' | 'notifications' | 'settings' | 'admin'
+  // Phase 2 State: The Loop, Crews, SideQuests, OP Sharing, Sparks, Threads & Vibe Check
+  loopView: 'for_your_vibe',
+  loopItems: [],
+  myCrews: [],
+  discoverableCrews: [],
+  activeCrewId: null,
+  activeCrewDetails: null,
+  mySideQuests: [],
+  activeSideQuestId: null,
+  activeSideQuestDetails: null,
+  opSharing: { incomingRequests: [], activeGrants: [], outgoingRequests: [] },
+  sparks: [],
+  activeSparkId: null,
+  activeSparkDetails: null,
+  vibeCheckTerms: [],
+  vibeCheckQuery: '',
+  vibeCheckDetected: [],
+  vibeCheckSampleText: '',
+  activeTab: 'chats', // 'chats' | 'frens' | 'crews' | 'sparks' | 'camera' | 'moments' | 'discover' | 'profile' | 'notifications' | 'settings' | 'admin'
   replyToMessage: null,
   editingMessageId: null,
   camFilter: 'original',
@@ -307,16 +352,69 @@ async function loadActiveMessages(convId) {
 
 async function refreshMomentsAndMemz() {
   if (!appState.me) return;
-  const [mo, mz, fp, cm] = await Promise.all([
+  const [mo, mz, fp, cm, lp] = await Promise.all([
     apiFetch('/api/moments'),
     apiFetch(`/api/memz?q=${encodeURIComponent(appState.memzQuery)}`),
     apiFetch(`/api/posts?filter=${encodeURIComponent(appState.feedFilter)}`),
     apiFetch(`/api/communities?category=${encodeURIComponent(appState.selectedCategory)}`),
+    apiFetch(`/api/loop?view=${encodeURIComponent(appState.loopView)}`),
   ]);
   if (mo.ok) appState.moments = mo.data.moments || [];
   if (mz.ok) appState.memz = mz.data.memories || [];
   if (fp.ok) appState.feedPosts = fp.data.posts || [];
   if (cm.ok) appState.communities = cm.data.communities || [];
+  if (lp.ok) appState.loopItems = lp.data.items || [];
+}
+
+async function refreshPhase2Data() {
+  if (!appState.me) return;
+  const [cr, sq, sh, sp, vc, lp] = await Promise.all([
+    apiFetch('/api/crews'),
+    apiFetch('/api/sidequests'),
+    apiFetch('/api/sharing'),
+    apiFetch('/api/sparks'),
+    apiFetch(`/api/vibe-check?q=${encodeURIComponent(appState.vibeCheckQuery)}`),
+    apiFetch(`/api/loop?view=${encodeURIComponent(appState.loopView)}`),
+  ]);
+  if (cr.ok) {
+    appState.myCrews = cr.data.myCrews || [];
+    appState.discoverableCrews = cr.data.discoverableCrews || [];
+  }
+  if (sq.ok) {
+    appState.mySideQuests = sq.data.sidequests || [];
+  }
+  if (sh.ok) {
+    appState.opSharing = sh.data || {
+      incomingRequests: [],
+      activeGrants: [],
+      outgoingRequests: [],
+    };
+  }
+  if (sp.ok) {
+    appState.sparks = sp.data.sparks || [];
+  }
+  if (vc.ok) {
+    appState.vibeCheckTerms = vc.data.terms || [];
+  }
+  if (lp.ok) {
+    appState.loopItems = lp.data.items || [];
+  }
+  if (appState.activeCrewId) {
+    const cd = await apiFetch(`/api/crews/${encodeURIComponent(appState.activeCrewId)}`);
+    appState.activeCrewDetails = cd.ok ? cd.data : null;
+  } else if (appState.myCrews[0] && appState.myCrews[0].myStatus === 'active') {
+    appState.activeCrewId = appState.myCrews[0].id;
+    const cd = await apiFetch(`/api/crews/${encodeURIComponent(appState.activeCrewId)}`);
+    appState.activeCrewDetails = cd.ok ? cd.data : null;
+  }
+  if (appState.activeSideQuestId) {
+    const sd = await apiFetch(`/api/sidequests/${encodeURIComponent(appState.activeSideQuestId)}`);
+    appState.activeSideQuestDetails = sd.ok ? sd.data : null;
+  }
+  if (appState.activeSparkId) {
+    const spd = await apiFetch(`/api/sparks/${encodeURIComponent(appState.activeSparkId)}`);
+    appState.activeSparkDetails = spd.ok ? spd.data : null;
+  }
 }
 
 async function refreshCalls() {
@@ -347,10 +445,11 @@ function renderLandingPage() {
 
       <section style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1.5rem; align-items:center; padding:2.5rem 0;">
         <div>
+          <span class="badge badge-lime" style="margin-bottom:0.65rem;">Your People. Your Vibe. Your Space. Your Permission.</span>
           <h1 class="font-display" style="font-size:clamp(2.2rem, 5vw, 3.6rem); line-height:1.05;">frens<span style="color:var(--brand-dot);">.</span><br/>Your people. Your vibe.</h1>
-          <p class="font-display" style="font-size:1.25rem; color:var(--accent-violet); margin-top:0.75rem; font-weight:700;">Chat. Capture. Connect.</p>
+          <p class="font-display" style="font-size:1.25rem; color:var(--accent-violet); margin-top:0.75rem; font-weight:700;">Chat. Capture. Connect. · Connect more. Scroll less.</p>
           <p style="color:var(--text-secondary); margin-top:0.85rem; max-width:52ch;">
-            Social without the pressure. Frens combines real-time private FrenChat, spontaneous camera Drops, 24-hour Moments, and silent Inner Circles — free of public follower counts or manipulative engagement traps.
+            Social without the pressure. Frens combines real-time private FrenChat, Crews, private SideQuests, OP-Controlled Sharing, Sparks, The Loop discovery, and silent Inner Circles — free of public follower counts or manipulative engagement traps.
           </p>
           <div style="display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:1.35rem;">
             <button type="button" id="hero-cta-signup" class="btn btn-primary" data-action="nav" data-path="/signup">Create Account (18+)</button>
@@ -1197,20 +1296,599 @@ function renderMomentsTab() {
           </div>
         </section>
       </div>
+
+      <!-- 3. Phase 2 — The Loop (Intelligent Discovery Feed with Transparent Controls) -->
+      <section class="zine-card" aria-label="The Loop Discovery Feed" data-testid="the-loop-section">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+          <div>
+            <h2 class="font-display" style="font-size:1.25rem;">The Loop · Personalized Discovery Feed</h2>
+            <small style="color:var(--text-secondary); font-size:0.78rem;">Connect more. Scroll less. Private Crew &amp; SideQuest posts never leak into The Loop without OP permission.</small>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:0.3rem;">
+            ${[
+              ['for_your_vibe', 'For Your Vibe'],
+              ['following', 'Following'],
+              ['my_frens', 'My Frens'],
+              ['my_crews', 'My Crews'],
+              ['explore', 'Explore'],
+            ]
+              .map(
+                ([vw, lbl]) =>
+                  `<button type="button" id="loop-view-${vw}" class="btn ${appState.loopView === vw ? 'btn-primary' : 'btn-secondary'}" style="padding:0.25rem 0.6rem; min-height:28px; font-size:0.75rem;" data-action="set-loop-view" data-view="${vw}">${lbl}</button>`,
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <form id="loop-post-form" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1rem; padding:0.75rem; border-radius:8px; border:1px dashed var(--border-zine);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.35rem;">
+            <span id="loop-context-indicator" class="badge badge-lime">Posting to: The Loop · You are the OP (Your Post, Your Call)</span>
+            <span class="font-mono" style="font-size:0.74rem; color:var(--text-secondary);">Cross-boundary shares require OP approval</span>
+          </div>
+          <textarea id="loop-post-body" class="field-textarea" rows="2" placeholder="Drop a thought, question, or creative update into The Loop..."></textarea>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.45rem; flex-wrap:wrap;">
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <select id="loop-post-topic" class="field-select" style="width:auto; font-size:0.78rem; padding:0.35rem 0.6rem;">
+                ${PHASE2_TOPICS.map((t) => `<option value="${esc(t)}">#${esc(t)}</option>`).join('')}
+              </select>
+              <select id="loop-post-vis" class="field-select" style="width:auto; font-size:0.78rem; padding:0.35rem 0.6rem;">
+                <option value="public">Public in The Loop</option>
+                <option value="friends">Frens Only · OP Controlled</option>
+              </select>
+            </div>
+            <button id="loop-post-submit" type="submit" class="btn btn-primary" style="padding:0.4rem 0.85rem; min-height:34px;">Post to The Loop</button>
+          </div>
+        </form>
+
+        <div id="loop-items-list" style="display:flex; flex-direction:column; gap:0.65rem;">
+          ${
+            appState.loopItems.length === 0
+              ? `<p style="font-size:0.83rem; color:var(--text-secondary);">No items in this Loop view yet — publish above or explore another tab!</p>`
+              : appState.loopItems
+                  .map(
+                    (item) => `
+                <article class="zine-card-elevated" data-testid="loop-item-card" data-loop-post-id="${esc(item.id)}">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem;">
+                    <div>
+                      <strong>${esc(item.opDisplayName || item.opUsername)}</strong>
+                      <span class="font-mono" style="font-size:0.75rem; color:var(--text-secondary);">@${esc(item.opUsername)} (OP)</span>
+                      <span class="badge">#${esc(item.topic_slug || 'general')}</span>
+                    </div>
+                    <span class="badge badge-violet" data-testid="loop-context-badge">${esc(item.contextIndicator || 'The Loop')}</span>
+                  </div>
+                  <p style="font-size:0.9rem; margin:0.55rem 0;">${esc(item.body)}</p>
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.45rem; font-size:0.75rem; padding-top:0.45rem; border-top:1px solid var(--border-zine);">
+                    <span class="badge" data-testid="loop-why-badge" title="Transparent Recommendation Explanation">💡 Why seeing this: ${esc(item.whySeeingThis || 'Interest match')}</span>
+                    <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+                      <button type="button" class="btn btn-primary loop-spark-btn" style="padding:0.2rem 0.55rem; min-height:26px; font-size:0.74rem;" data-action="quick-spark-from-post" data-post-id="${esc(item.id)}" data-post-body="${esc(String(item.body).slice(0, 60))}">⚡ Spark This</button>
+                      <button type="button" class="btn btn-secondary loop-share-btn" style="padding:0.2rem 0.55rem; min-height:26px; font-size:0.74rem;" data-action="open-share-modal" data-post-id="${esc(item.id)}">🔄 Request OP Share</button>
+                      <button type="button" class="btn btn-ghost" style="padding:0.2rem 0.45rem; min-height:26px; font-size:0.72rem;" data-action="set-loop-pref" data-topic="${esc(item.topic_slug || 'general')}" data-pref="more">+ More</button>
+                      <button type="button" class="btn btn-ghost" style="padding:0.2rem 0.45rem; min-height:26px; font-size:0.72rem;" data-action="set-loop-pref" data-topic="${esc(item.topic_slug || 'general')}" data-pref="not_my_vibe">Not My Vibe</button>
+                    </div>
+                  </div>
+                </article>
+              `,
+                  )
+                  .join('')
+          }
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderCrewsTab() {
+  const cd = appState.activeCrewDetails;
+  const sqd = appState.activeSideQuestDetails;
+  const sh = appState.opSharing || { incomingRequests: [], activeGrants: [], outgoingRequests: [] };
+
+  return `
+    <div style="display:flex; flex-direction:column; gap:1rem;" data-testid="crews-workspace">
+      <!-- Top Row: Crews Directory + Create Crew + Active Crew Workspace -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:1rem;">
+        <section class="zine-card" aria-label="Crews Directory">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+            <h1 class="font-display" style="font-size:1.25rem;">Crews · Main Communities</h1>
+            <span class="badge badge-lime">Private Default</span>
+          </div>
+          <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+            Crews are main social communities managed by a <strong>Crew Lead</strong>. Content posted inside a Crew requires <strong>OP approval</strong> before cross-boundary sharing.
+          </p>
+
+          <form id="create-crew-form" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1rem; padding:0.75rem; border-radius:8px; border:1px solid var(--border-zine);">
+            <strong style="font-size:0.86rem;">Create a New Crew</strong>
+            <input id="crew-name-input" class="field-input" placeholder="Crew name (e.g. College Class of '98)" required minlength="2" />
+            <input id="crew-desc-input" class="field-input" placeholder="Description &amp; community vibe..." />
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <select id="crew-cat-select" class="field-select" style="flex:1; font-size:0.78rem;">
+                ${PHASE2_TOPICS.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+              </select>
+              <select id="crew-vis-select" class="field-select" style="flex:1; font-size:0.78rem;">
+                <option value="private" selected>Private (Default)</option>
+                <option value="request_to_join">Request to Join</option>
+                <option value="public">Public</option>
+              </select>
+            </div>
+            <button id="create-crew-submit" type="submit" class="btn btn-primary" style="align-self:flex-start;">Create Crew</button>
+          </form>
+
+          <h2 class="font-display" style="font-size:1rem; margin-bottom:0.45rem;">Your Crews (${appState.myCrews.length})</h2>
+          <div id="my-crews-list" style="display:flex; flex-direction:column; gap:0.45rem;">
+            ${
+              appState.myCrews.length === 0
+                ? `<p style="font-size:0.8rem; color:var(--text-secondary);">You haven't joined or created any Crews yet.</p>`
+                : appState.myCrews
+                    .map(
+                      (c) => `
+                  <div class="zine-card-elevated" style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; border-color:${c.id === appState.activeCrewId ? 'var(--accent-lime)' : 'var(--border-zine)'};" data-testid="crew-row">
+                    <div>
+                      <strong style="font-size:0.86rem;">${esc(c.name)}</strong>
+                      <div style="font-size:0.74rem; color:var(--text-secondary);">Role: <code>${esc(c.myRole)}</code> · ${esc(c.visibility)} · ${Number(c.memberCount || 1)} members</div>
+                    </div>
+                    <div style="display:flex; gap:0.3rem;">
+                      ${
+                        c.myStatus === 'invited'
+                          ? `<button type="button" class="btn btn-primary accept-crew-invite-btn" style="padding:0.25rem 0.55rem; min-height:28px; font-size:0.75rem;" data-action="respond-crew-invite" data-crew-id="${esc(c.id)}" data-decision="accept">Accept Invite</button>`
+                          : `<button type="button" class="btn btn-secondary select-crew-btn" style="padding:0.25rem 0.55rem; min-height:28px; font-size:0.75rem;" data-action="select-crew" data-crew-id="${esc(c.id)}">Open Crew</button>`
+                      }
+                    </div>
+                  </div>
+                `,
+                    )
+                    .join('')
+            }
+          </div>
+        </section>
+
+        <!-- Active Crew Workspace + Scoped Posts + Threads -->
+        <section class="zine-card" aria-label="Active Crew Workspace" data-testid="active-crew-panel">
+          ${
+            !cd
+              ? `<p style="font-size:0.85rem; color:var(--text-secondary);">Select or create a Crew on the left to view its posts, members, and discussion Threads.</p>`
+              : `
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.5rem; padding-bottom:0.65rem; border-bottom:var(--border-w) solid var(--border-zine); margin-bottom:0.75rem;">
+              <div>
+                <div style="display:flex; align-items:center; gap:0.45rem;">
+                  <h2 class="font-display" style="font-size:1.2rem;">${esc(cd.name)}</h2>
+                  <span class="badge badge-violet">${esc(cd.visibility)}</span>
+                  <span class="badge badge-lime">Role: ${esc(cd.myRole || 'member')}</span>
+                </div>
+                <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.2rem;">${esc(cd.description || 'Crew workspace')}</p>
+              </div>
+              ${
+                cd.myRole === 'crew_lead' || cd.myRole === 'admin'
+                  ? `
+                <form id="crew-invite-form" data-crew-id="${esc(cd.id)}" style="display:flex; gap:0.35rem;">
+                  <input id="crew-invite-input" class="field-input font-mono" placeholder="Invite @username" style="width:150px; padding:0.25rem 0.5rem; font-size:0.76rem;" required />
+                  <button id="crew-invite-submit" type="submit" class="btn btn-secondary" style="padding:0.25rem 0.55rem; min-height:28px; font-size:0.75rem;">Invite</button>
+                </form>
+              `
+                  : ''
+              }
+            </div>
+
+            <form id="crew-post-form" data-crew-id="${esc(cd.id)}" style="display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.85rem;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="badge">Posting to Crew: ${esc(cd.name)} · Private to Crew · OP Controlled</span>
+              </div>
+              <div style="display:flex; gap:0.4rem;">
+                <input id="crew-post-body" class="field-input" placeholder="Share an update, poll, or photo with ${esc(cd.name)}..." required />
+                <button id="crew-post-submit" type="submit" class="btn btn-primary">Post</button>
+              </div>
+            </form>
+
+            <h3 class="font-display" style="font-size:0.95rem; margin-bottom:0.4rem;">Crew Feed &amp; Authorized OP References (${(cd.posts || []).length})</h3>
+            <div id="crew-posts-list" style="display:flex; flex-direction:column; gap:0.5rem; max-height:260px; overflow-y:auto; margin-bottom:0.85rem;">
+              ${
+                (cd.posts || []).length === 0
+                  ? `<p style="font-size:0.78rem; color:var(--text-secondary);">No posts in this Crew yet.</p>`
+                  : (cd.posts || [])
+                      .map(
+                        (p) => `
+                    <article class="zine-card-elevated" data-testid="crew-post-card" data-post-id="${esc(p.id)}">
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.35rem;">
+                        <strong style="font-size:0.82rem;">@${esc(p.opUsername)} (OP)</strong>
+                        <span class="badge ${p.isSharedReference ? 'badge-lime' : 'badge-violet'}" data-testid="post-origin-badge">${esc(p.contextBadge)}</span>
+                      </div>
+                      <p style="font-size:0.84rem; margin:0.35rem 0;">${esc(p.body)}</p>
+                      <div style="display:flex; gap:0.35rem;">
+                        <button type="button" class="btn btn-secondary" style="padding:0.15rem 0.45rem; min-height:24px; font-size:0.72rem;" data-action="open-share-modal" data-post-id="${esc(p.id)}">🔄 Request OP Share</button>
+                        <button type="button" class="btn btn-ghost" style="padding:0.15rem 0.45rem; min-height:24px; font-size:0.72rem;" data-action="quick-spark-from-post" data-post-id="${esc(p.id)}" data-post-body="${esc(String(p.body).slice(0, 60))}">⚡ Spark</button>
+                      </div>
+                    </article>
+                  `,
+                      )
+                      .join('')
+              }
+            </div>
+
+            <div style="padding-top:0.65rem; border-top:1px solid var(--border-zine);">
+              <h3 class="font-display" style="font-size:0.95rem; margin-bottom:0.4rem;">Focused Discussion Threads (${(cd.threads || []).length})</h3>
+              <form id="create-thread-form" data-scope-type="crew" data-scope-id="${esc(cd.id)}" style="display:flex; gap:0.35rem; margin-bottom:0.55rem; flex-wrap:wrap;">
+                <input id="thread-title-input" class="field-input" placeholder="New Thread topic..." style="flex:1; padding:0.25rem 0.5rem; font-size:0.78rem;" required />
+                <input id="thread-msg-input" class="field-input" placeholder="Opening message..." style="flex:1; padding:0.25rem 0.5rem; font-size:0.78rem;" />
+                <button id="create-thread-submit" type="submit" class="btn btn-secondary" style="padding:0.25rem 0.6rem; min-height:28px; font-size:0.76rem;">+ Thread</button>
+              </form>
+              <div id="crew-threads-list" style="display:flex; flex-direction:column; gap:0.4rem;">
+                ${(cd.threads || [])
+                  .map(
+                    (t) => `
+                  <div class="zine-card-elevated" style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;" data-testid="thread-card">
+                    <div>
+                      <strong style="font-size:0.82rem;">🧵 ${esc(t.title)}</strong>
+                      <div style="font-size:0.74rem; color:var(--text-secondary);">by @${esc(t.creatorUsername)} · ${(t.messages || []).length} replies</div>
+                    </div>
+                    <button type="button" class="btn btn-violet graduate-thread-btn" style="padding:0.2rem 0.5rem; min-height:26px; font-size:0.72rem;" data-action="graduate-thread" data-thread-id="${esc(t.id)}" data-thread-title="${esc(t.title)}" title="Branch into an invite-only SideQuest without migrating old messages">🌱 Graduate to SideQuest</button>
+                  </div>
+                `,
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+          }
+        </section>
+      </div>
+
+      <!-- Second Row: SideQuests (Private Circles Within Circles) + OP-Controlled Sharing Permission Center -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:1rem;">
+        <section class="zine-card" aria-label="SideQuests" data-testid="sidequests-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+            <h2 class="font-display" style="font-size:1.2rem;">SideQuests · Private Circles Within Circles</h2>
+            <span class="badge badge-violet">Parent Crew Lead Excluded</span>
+          </div>
+          <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+            Any Crew member can freely start an invite-only <strong>SideQuest</strong> without parent Crew Lead approval. You become the <strong>Quest Lead</strong>, and uninvited parent Crew members (including the Crew Lead) cannot see or access it.
+          </p>
+
+          <form id="create-sidequest-form" style="display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.85rem; padding:0.75rem; border-radius:8px; border:1px solid var(--border-zine);">
+            <strong style="font-size:0.85rem;">Start an Invite-Only SideQuest (No Crew Lead Approval Needed)</strong>
+            <select id="sq-parent-crew-select" class="field-select" style="font-size:0.78rem;" required>
+              ${
+                appState.myCrews.filter((c) => c.myStatus === 'active').length === 0
+                  ? `<option value="">Join or create a Crew first</option>`
+                  : appState.myCrews
+                      .filter((c) => c.myStatus === 'active')
+                      .map(
+                        (c) =>
+                          `<option value="${esc(c.id)}" ${c.id === appState.activeCrewId ? 'selected' : ''}>Branch from Crew: ${esc(c.name)}</option>`,
+                      )
+                      .join('')
+              }
+            </select>
+            <input id="sq-name-input" class="field-input" placeholder="SideQuest name (e.g. Reunion Planning — SideQuest)" required minlength="2" />
+            <input id="sq-purpose-input" class="field-input" placeholder="Purpose / private circle vibe..." />
+            <input id="sq-invite-input" class="field-input font-mono" placeholder="Invite Crew members by @username (comma-separated)" />
+            <button id="create-sidequest-submit" type="submit" class="btn btn-violet" style="align-self:flex-start;">Launch SideQuest</button>
+          </form>
+
+          <h3 class="font-display" style="font-size:0.95rem; margin-bottom:0.4rem;">Your Authorized SideQuests (${appState.mySideQuests.length})</h3>
+          <div id="my-sidequests-list" style="display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.75rem;">
+            ${
+              appState.mySideQuests.length === 0
+                ? `<p style="font-size:0.78rem; color:var(--text-secondary);">No authorized SideQuests yet. Uninvited SideQuests remain 100% invisible.</p>`
+                : appState.mySideQuests
+                    .map(
+                      (sq) => `
+                  <div class="zine-card-elevated" style="display:flex; justify-content:space-between; align-items:center; gap:0.45rem; border-color:${sq.id === appState.activeSideQuestId ? 'var(--accent-lime)' : 'var(--border-zine)'};" data-testid="sidequest-row">
+                    <div>
+                      <strong style="font-size:0.84rem;">🔒 ${esc(sq.name)}</strong>
+                      <div style="font-size:0.73rem; color:var(--text-secondary);">Parent Crew: ${esc(sq.parentCrewName)} · Role: <code>${esc(sq.myRole)}</code> · Depth L${Number(sq.nesting_depth || 1)}</div>
+                    </div>
+                    <div>
+                      ${
+                        sq.myStatus === 'invited'
+                          ? `<button type="button" class="btn btn-primary accept-sq-invite-btn" style="padding:0.2rem 0.5rem; min-height:26px; font-size:0.74rem;" data-action="respond-sq-invite" data-sq-id="${esc(sq.id)}" data-decision="accept">Accept Invite</button>`
+                          : `<button type="button" class="btn btn-secondary select-sq-btn" style="padding:0.2rem 0.5rem; min-height:26px; font-size:0.74rem;" data-action="select-sidequest" data-sq-id="${esc(sq.id)}">Open SideQuest</button>`
+                      }
+                    </div>
+                  </div>
+                `,
+                    )
+                    .join('')
+            }
+          </div>
+
+          ${
+            sqd
+              ? `
+            <div class="zine-card-elevated" data-testid="active-sidequest-panel" style="border-color:var(--accent-violet);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.45rem;">
+                <strong style="font-size:0.92rem;">🔒 ${esc(sqd.name)}</strong>
+                <span class="badge badge-violet">Quest Lead Controlled · Parent Lead Excluded</span>
+              </div>
+              <form id="sq-post-form" data-sq-id="${esc(sqd.id)}" style="display:flex; gap:0.35rem; margin-bottom:0.55rem;">
+                <input id="sq-post-body" class="field-input" placeholder="Post privately inside ${esc(sqd.name)}..." style="font-size:0.78rem; padding:0.3rem 0.5rem;" required />
+                <button id="sq-post-submit" type="submit" class="btn btn-primary" style="padding:0.3rem 0.6rem; min-height:28px; font-size:0.76rem;">Post</button>
+              </form>
+              <div id="sq-posts-list" style="display:flex; flex-direction:column; gap:0.4rem;">
+                ${(sqd.posts || [])
+                  .map(
+                    (p) => `
+                  <div style="padding:0.45rem; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-zine);" data-testid="sq-post-card" data-post-id="${esc(p.id)}">
+                    <div style="display:flex; justify-content:space-between; font-size:0.74rem;">
+                      <strong>@${esc(p.opUsername)} (OP)</strong>
+                      <span class="badge">${esc(p.contextBadge)}</span>
+                    </div>
+                    <p style="font-size:0.82rem; margin:0.25rem 0;">${esc(p.body)}</p>
+                    <button type="button" class="btn btn-secondary sq-share-btn" style="padding:0.15rem 0.45rem; min-height:22px; font-size:0.71rem;" data-action="open-share-modal" data-post-id="${esc(p.id)}">🔄 Request OP Share to Parent Crew / Loop</button>
+                  </div>
+                `,
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+              : ''
+          }
+        </section>
+
+        <!-- OP-Controlled Sharing Permission Center ("Your Post. Your Call.") -->
+        <section class="zine-card" aria-label="OP-Controlled Sharing Dashboard" data-testid="op-sharing-dashboard">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+            <h2 class="font-display" style="font-size:1.2rem;">OP Permission Center · Your Post, Your Call</h2>
+            <span class="badge badge-lime">Destination-Scoped Grants</span>
+          </div>
+          <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+            Cross-boundary sharing requests remain 100% locked until you (the <strong>Original Poster</strong>) approve. Approving creates a traceable reference for that destination only, and revoking immediately blocks access.
+          </p>
+
+          <h3 class="font-display" style="font-size:0.95rem; margin-bottom:0.4rem;">Incoming OP Permission Requests (${(sh.incomingRequests || []).length})</h3>
+          <div id="op-incoming-requests" style="display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.85rem;">
+            ${
+              (sh.incomingRequests || []).length === 0
+                ? `<p style="font-size:0.78rem; color:var(--text-secondary);">No incoming sharing requests for your posts.</p>`
+                : (sh.incomingRequests || [])
+                    .map(
+                      (r) => `
+                  <div class="zine-card-elevated" data-testid="op-incoming-request-row" data-request-id="${esc(r.id)}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.78rem;">
+                      <strong>@${esc(r.requesterUsername)} requested to share to <code>${esc(r.destination_type)}</code></strong>
+                      <span class="badge ${r.status === 'pending' ? 'badge-coral' : r.status === 'approved' ? 'badge-lime' : ''}" data-testid="share-req-status">${esc(r.status)}</span>
+                    </div>
+                    <p style="font-size:0.78rem; color:var(--text-secondary); margin:0.25rem 0;">Post: "${esc(String(r.postPreview || '').slice(0, 80))}"</p>
+                    ${
+                      r.status === 'pending'
+                        ? `
+                      <div style="display:flex; gap:0.35rem; margin-top:0.35rem;">
+                        <button type="button" class="btn btn-primary op-approve-share-btn" style="padding:0.2rem 0.55rem; min-height:26px; font-size:0.74rem;" data-action="respond-share-req" data-req-id="${esc(r.id)}" data-decision="approve">Approve Share (Grant Access)</button>
+                        <button type="button" class="btn btn-danger op-decline-share-btn" style="padding:0.2rem 0.55rem; min-height:26px; font-size:0.74rem;" data-action="respond-share-req" data-req-id="${esc(r.id)}" data-decision="decline">Decline</button>
+                      </div>
+                    `
+                        : ''
+                    }
+                  </div>
+                `,
+                    )
+                    .join('')
+            }
+          </div>
+
+          <h3 class="font-display" style="font-size:0.95rem; margin-bottom:0.4rem;">Active OP Sharing Grants (${(sh.activeGrants || []).length})</h3>
+          <div id="op-active-grants" style="display:flex; flex-direction:column; gap:0.45rem;">
+            ${
+              (sh.activeGrants || []).length === 0
+                ? `<p style="font-size:0.78rem; color:var(--text-secondary);">No active cross-boundary sharing grants.</p>`
+                : (sh.activeGrants || [])
+                    .map(
+                      (g) => `
+                  <div class="zine-card-elevated" style="display:flex; justify-content:space-between; align-items:center; gap:0.45rem;" data-testid="op-active-grant-row" data-grant-id="${esc(g.id)}">
+                    <div style="font-size:0.78rem;">
+                      <strong>Shared by @${esc(g.sharedByUsername)} → <code>${esc(g.destination_type)}</code></strong>
+                      <div style="color:var(--text-secondary);">"${esc(String(g.postPreview || '').slice(0, 60))}"</div>
+                    </div>
+                    <button type="button" class="btn btn-danger op-revoke-grant-btn" style="padding:0.2rem 0.55rem; min-height:26px; font-size:0.73rem;" data-action="revoke-share-grant" data-grant-id="${esc(g.id)}">Revoke Access</button>
+                  </div>
+                `,
+                    )
+                    .join('')
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  `;
+}
+
+function renderSparksTab() {
+  const spd = appState.activeSparkDetails;
+
+  return `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:1rem;" data-testid="sparks-vibecheck-workspace">
+      <!-- Left Column: Sparks (Turn Content Into Connection) -->
+      <section class="zine-card" aria-label="Sparks" data-testid="sparks-section">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+          <h1 class="font-display" style="font-size:1.25rem;">⚡ Sparks · Turn Content Into Connection</h1>
+          <span class="badge badge-lime">Scoped Guest Access</span>
+        </div>
+        <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+          Transform any post or idea into an interactive hangout, poll, or discussion. Approved external guests gain access <strong>only</strong> to the Spark — never to the originating private Crew or SideQuest.
+        </p>
+
+        <form id="create-spark-form" style="display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.85rem; padding:0.75rem; border-radius:8px; border:1px solid var(--border-zine);">
+          <strong style="font-size:0.85rem;">Launch a New Spark</strong>
+          <input id="spark-title-input" class="field-input" placeholder="Spark title (e.g. Saturday Analog Photowalk &amp; Coffee)" required minlength="2" />
+          <input id="spark-prompt-input" class="field-input" placeholder="Discussion prompt or plan details..." />
+          <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+            <select id="spark-activity-select" class="field-select" style="flex:1; font-size:0.78rem;">
+              <option value="hangout">Hangout</option>
+              <option value="poll">Quick Poll</option>
+              <option value="discussion">Group Discussion</option>
+              <option value="activity">Shared Activity</option>
+              <option value="plan">Event Plan</option>
+            </select>
+            <select id="spark-vis-select" class="field-select" style="flex:1; font-size:0.78rem;">
+              <option value="request_to_join">Request to Join (OP + Host Approval)</option>
+              <option value="private">Private (Invited Only)</option>
+              <option value="public">Public Spark</option>
+            </select>
+          </div>
+          <input id="spark-polls-input" class="field-input" placeholder="Optional poll options (comma-separated, e.g. Saturday 2PM, Sunday 4PM)" />
+          <button id="create-spark-submit" type="submit" class="btn btn-primary" style="align-self:flex-start;">⚡ Create Spark</button>
+        </form>
+
+        <h2 class="font-display" style="font-size:0.98rem; margin-bottom:0.45rem;">Active &amp; Discoverable Sparks (${appState.sparks.length})</h2>
+        <div id="sparks-list" style="display:flex; flex-direction:column; gap:0.45rem; margin-bottom:0.85rem;">
+          ${
+            appState.sparks.length === 0
+              ? `<p style="font-size:0.78rem; color:var(--text-secondary);">No Sparks yet — create one above or click "⚡ Spark This" on any Loop or Crew post!</p>`
+              : appState.sparks
+                  .map(
+                    (s) => `
+                <div class="zine-card-elevated" style="display:flex; justify-content:space-between; align-items:center; gap:0.45rem;" data-testid="spark-row">
+                  <div>
+                    <strong style="font-size:0.85rem;">⚡ ${esc(s.title)}</strong>
+                    <div style="font-size:0.74rem; color:var(--text-secondary);">by @${esc(s.creatorUsername)} · <span class="badge">${esc(s.activityType)}</span> · <span class="badge">${esc(s.visibility)}</span></div>
+                  </div>
+                  ${
+                    s.hasFullAccess
+                      ? `<button type="button" class="btn btn-secondary select-spark-btn" style="padding:0.2rem 0.55rem; min-height:26px; font-size:0.74rem;" data-action="select-spark" data-spark-id="${esc(s.id)}">Open Spark</button>`
+                      : `<button type="button" class="btn btn-primary join-spark-btn" style="padding:0.2rem 0.55rem; min-height:26px; font-size:0.74rem;" data-action="join-spark" data-spark-id="${esc(s.id)}">Request to Join</button>`
+                  }
+                </div>
+              `,
+                  )
+                  .join('')
+          }
+        </div>
+
+        ${
+          spd
+            ? `
+          <div class="zine-card-elevated" data-testid="active-spark-panel" style="border-color:var(--accent-lime);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.4rem;">
+              <strong style="font-size:0.95rem;">⚡ ${esc(spd.title)}</strong>
+              <span class="badge badge-violet">Isolated Spark Context</span>
+            </div>
+            <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.5rem;">${esc(spd.prompt)}</p>
+            <div style="display:flex; flex-direction:column; gap:0.35rem; max-height:180px; overflow-y:auto; margin-bottom:0.5rem;" data-testid="spark-messages-list">
+              ${(spd.messages || [])
+                .map(
+                  (m) => `
+                <div style="font-size:0.78rem; padding:0.3rem 0.5rem; border-radius:6px; background:var(--bg-surface);">
+                  <strong>@${esc(m.username)}:</strong> ${esc(m.body)}
+                  ${m.vote_option ? `<span class="badge badge-lime">Voted: ${esc(m.vote_option)}</span>` : ''}
+                </div>
+              `,
+                )
+                .join('')}
+            </div>
+            <form id="spark-message-form" data-spark-id="${esc(spd.id)}" style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+              <input id="spark-msg-input" class="field-input" placeholder="Join the Spark conversation..." style="flex:1; font-size:0.78rem; padding:0.3rem 0.5rem;" required />
+              ${
+                (spd.pollOptions || []).length > 0
+                  ? `
+                <select id="spark-vote-select" class="field-select" style="width:auto; font-size:0.76rem; padding:0.25rem 0.45rem;">
+                  <option value="">Vote option...</option>
+                  ${(spd.pollOptions || []).map((opt) => `<option value="${esc(opt)}">${esc(opt)}</option>`).join('')}
+                </select>
+              `
+                  : ''
+              }
+              <button id="spark-msg-submit" type="submit" class="btn btn-primary" style="padding:0.3rem 0.6rem; min-height:28px; font-size:0.76rem;">Send</button>
+            </form>
+          </div>
+        `
+            : ''
+        }
+      </section>
+
+      <!-- Right Column: Vibe Check (Contextual Gen Z Language & Slang Assistant) -->
+      <section class="zine-card" aria-label="Vibe Check Slang Assistant" data-testid="vibe-check-section">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+          <h2 class="font-display" style="font-size:1.25rem;">✨ Vibe Check · Gen Z Language Assistant</h2>
+          <span class="badge badge-violet">100% Local &amp; Private</span>
+        </div>
+        <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+          Friendly, respectful cultural &amp; slang explanations for users of every generation. Processed locally without sending private messages to third-party services.
+        </p>
+
+        <!-- Contextual Phrase Detector -->
+        <form id="vibe-check-detect-form" style="display:flex; flex-direction:column; gap:0.4rem; margin-bottom:0.85rem; padding:0.65rem; border-radius:8px; border:1px dashed var(--border-zine);">
+          <label class="field-label" for="vibe-check-detect-input">Contextual Message Decoder</label>
+          <div style="display:flex; gap:0.4rem;">
+            <input id="vibe-check-detect-input" class="field-input" value="${esc(appState.vibeCheckSampleText)}" placeholder="Paste any message (e.g. No cap that synth patch ate, bet!)" />
+            <button id="vibe-check-detect-submit" type="submit" class="btn btn-violet">Decode Vibe</button>
+          </div>
+          ${
+            appState.vibeCheckDetected.length > 0
+              ? `
+            <div id="vibe-check-detect-results" data-testid="vibe-check-detect-results" style="display:flex; flex-direction:column; gap:0.35rem; margin-top:0.35rem;">
+              ${appState.vibeCheckDetected
+                .map(
+                  (d) => `
+                <div class="zine-card-elevated" style="font-size:0.78rem;">
+                  <strong style="color:var(--accent-violet);">${esc(d.term)}:</strong> ${esc(d.primaryMeaning)}
+                  <div style="font-size:0.73rem; color:var(--text-secondary); margin-top:0.15rem;">Context nuance: ${esc(d.alternateContext)}</div>
+                </div>
+              `,
+                )
+                .join('')}
+            </div>
+          `
+              : ''
+          }
+        </form>
+
+        <!-- Dictionary Search -->
+        <form id="vibe-check-search-form" style="display:flex; gap:0.4rem; margin-bottom:0.65rem;">
+          <input id="vibe-check-search-input" class="field-input" value="${esc(appState.vibeCheckQuery)}" placeholder="Search 14+ expressions (No Cap, Rizz, Bet, Ate, IYKYK...)" />
+          <button id="vibe-check-search-btn" type="submit" class="btn btn-secondary">Search</button>
+        </form>
+
+        <div id="vibe-check-terms-list" style="display:flex; flex-direction:column; gap:0.45rem; max-height:330px; overflow-y:auto; margin-bottom:0.85rem;">
+          ${appState.vibeCheckTerms
+            .map(
+              (t) => `
+            <div class="zine-card-elevated" data-testid="vibe-check-term-card" data-term-slug="${esc(t.slug)}">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <strong style="font-size:0.88rem;">${esc(t.term)}</strong>
+                  <span class="badge">${esc(t.category)}</span>
+                </div>
+                <button type="button" class="btn ${t.isBookmarked ? 'btn-primary' : 'btn-ghost'} bookmark-vibe-btn" style="padding:0.15rem 0.45rem; min-height:24px; font-size:0.72rem;" data-action="bookmark-vibe-term" data-term-slug="${esc(t.slug)}">${t.isBookmarked ? '★ Saved' : '☆ Bookmark'}</button>
+              </div>
+              <div style="font-size:0.8rem; margin-top:0.25rem;"><strong>Meaning:</strong> ${esc(t.primaryMeaning)}</div>
+              <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:0.15rem;"><strong>Nuance:</strong> ${esc(t.alternateContext)}</div>
+              <div class="font-mono" style="font-size:0.73rem; color:var(--text-secondary); margin-top:0.2rem;">"${esc(t.exampleUsage)}"</div>
+            </div>
+          `,
+            )
+            .join('')}
+        </div>
+
+        <details style="font-size:0.8rem;">
+          <summary style="cursor:pointer; font-weight:700;">+ Suggest a New Slang Term or Definition</summary>
+          <form id="vibe-check-suggest-form" style="display:flex; flex-direction:column; gap:0.4rem; margin-top:0.5rem;">
+            <input id="vc-suggest-term" class="field-input" placeholder="Expression (e.g. Aura Points)" required />
+            <input id="vc-suggest-meaning" class="field-input" placeholder="Meaning &amp; cultural context..." required />
+            <button id="vc-suggest-submit" type="submit" class="btn btn-secondary" style="align-self:flex-start;">Submit Suggestion</button>
+          </form>
+        </details>
+      </section>
     </div>
   `;
 }
 
 function renderProfileTab() {
   const p = appState.me.profile || {};
+  const pv = appState.me.profileVibes || {};
+  const fp = pv.fieldPrivacy || {
+    bio: 'friends',
+    interests: 'public',
+    music: 'friends',
+    crews: 'friends',
+  };
+  const pubCrews = pv.publicCrews || [];
+
   return `
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:1rem;">
-      <section class="zine-card">
+      <section class="zine-card" data-testid="profile-vibes-card">
         <div style="height:68px; border-radius:8px; background:linear-gradient(120deg, ${esc(p.accentColor || '#D4FC53')}, #7856FF); margin-bottom:0.85rem;"></div>
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
           <div>
-            <h1 class="font-display" style="font-size:1.35rem;">${esc(p.displayName)}</h1>
-            <div class="font-mono" style="font-size:0.8rem; color:var(--text-secondary);">@${esc(p.username)} · <span class="badge badge-lime">${esc(p.vibePreset)}</span></div>
+            <h1 class="font-display" style="font-size:1.35rem;">${esc(pv.profileEmoji || '⚡')} ${esc(p.displayName)}</h1>
+            <div class="font-mono" style="font-size:0.8rem; color:var(--text-secondary);">@${esc(p.username)} · <span class="badge badge-lime" data-testid="profile-vibe-badge">${esc(p.vibePreset)}</span></div>
           </div>
           <div style="display:flex; gap:0.4rem;">
             <button id="open-frencode-btn" type="button" class="btn btn-primary" data-action="open-frencode">FrenCode QR</button>
@@ -1219,11 +1897,34 @@ function renderProfileTab() {
         </div>
         <p style="font-size:0.86rem; margin-top:0.65rem;">${esc(p.bio || 'No bio set yet.')}</p>
 
-        <form id="profile-edit-form" style="margin-top:1rem; padding-top:1rem; border-top:var(--border-w) solid var(--border-zine); display:flex; flex-direction:column; gap:0.65rem;">
-          <h2 style="font-size:1rem;">Edit Profile &amp; Vibe</h2>
+        <!-- Phase 2 Profile Vibes Identity Highlights -->
+        <div class="zine-card-elevated" style="margin-top:0.75rem; font-size:0.79rem; display:flex; flex-direction:column; gap:0.3rem;" data-testid="profile-vibes-highlights">
+          <div><strong>🎵 Favorite Music:</strong> <span data-testid="pv-music-val">${esc(pv.favoriteMusic || 'Not set')}</span> <span class="badge">${esc(fp.music)}</span></div>
+          <div><strong>🎨 Hobbies &amp; Activities:</strong> <span data-testid="pv-hobbies-val">${esc(pv.hobbies || 'Not set')}</span></div>
+          <div><strong>🎮 Favorite Games:</strong> <span data-testid="pv-games-val">${esc(pv.favoriteGames || 'Not set')}</span></div>
           <div>
-            <label class="field-label" for="prof-display">Display name</label>
-            <input id="prof-display" name="displayName" class="field-input" value="${esc(p.displayName)}" required />
+            <strong>🌐 Publicly Visible Crews:</strong>
+            ${
+              pubCrews.length === 0
+                ? `<span style="color:var(--text-secondary);">None (Private Crews &amp; SideQuests are never exposed)</span>`
+                : pubCrews
+                    .map((c) => `<span class="badge badge-violet">${esc(c.name)}</span>`)
+                    .join(' ')
+            }
+          </div>
+        </div>
+
+        <form id="profile-edit-form" style="margin-top:1rem; padding-top:1rem; border-top:var(--border-w) solid var(--border-zine); display:flex; flex-direction:column; gap:0.65rem;">
+          <h2 style="font-size:1rem;">Edit Profile Vibes &amp; Field-Level Privacy</h2>
+          <div style="display:grid; grid-template-columns:1fr 90px; gap:0.5rem;">
+            <div>
+              <label class="field-label" for="prof-display">Display name</label>
+              <input id="prof-display" name="displayName" class="field-input" value="${esc(p.displayName)}" required />
+            </div>
+            <div>
+              <label class="field-label" for="prof-emoji">Vibe Emoji</label>
+              <input id="prof-emoji" name="profileEmoji" class="field-input" value="${esc(pv.profileEmoji || '⚡')}" maxlength="8" />
+            </div>
           </div>
           <div>
             <label class="field-label" for="prof-bio">Biography</label>
@@ -1231,7 +1932,7 @@ function renderProfileTab() {
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
             <div>
-              <label class="field-label" for="prof-vibe">Vibe Status</label>
+              <label class="field-label" for="prof-vibe">Temporary Vibe Status</label>
               <select id="prof-vibe" name="vibePreset" class="field-select">
                 ${VIBE_OPTIONS.map((v) => `<option value="${esc(v)}" ${p.vibePreset === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
               </select>
@@ -1239,6 +1940,28 @@ function renderProfileTab() {
             <div>
               <label class="field-label" for="prof-accent">Accent Hex</label>
               <input id="prof-accent" name="accentColor" class="field-input font-mono" value="${esc(p.accentColor || '#D4FC53')}" />
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+            <div>
+              <label class="field-label" for="prof-music">Favorite Music / Licensed Track</label>
+              <input id="prof-music" name="favoriteMusic" class="field-input" value="${esc(pv.favoriteMusic || '')}" placeholder="Boards of Canada, Fred again.." />
+            </div>
+            <div>
+              <label class="field-label" for="prof-hobbies">Hobbies &amp; Activities</label>
+              <input id="prof-hobbies" name="hobbies" class="field-input" value="${esc(pv.hobbies || '')}" placeholder="35mm Film, Rooftop Synths" />
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+            <div>
+              <label class="field-label" for="prof-games">Favorite Games</label>
+              <input id="prof-games" name="favoriteGames" class="field-input" value="${esc(pv.favoriteGames || '')}" placeholder="Outer Wilds, Valorant" />
+            </div>
+            <div>
+              <label class="field-label" for="priv-field-music">Music &amp; Hobbies Privacy</label>
+              <select id="priv-field-music" name="musicPrivacy" class="field-select">
+                ${['public', 'friends', 'selected_crews', 'only_me'].map((lv) => `<option value="${lv}" ${fp.music === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+              </select>
             </div>
           </div>
           <button id="profile-save-btn" type="submit" class="btn btn-primary" style="align-self:flex-start;">Save Profile</button>
@@ -1534,10 +2257,15 @@ function renderAuthenticatedApp() {
   const p = appState.me.profile || {};
   const unreadNotifs = (appState.me.notifications || []).filter((n) => !n.read_at).length;
   const pendingIn = (appState.me.relationships?.incomingRequests || []).length;
+  const pendingOpShares = (appState.opSharing?.incomingRequests || []).filter(
+    (r) => r.status === 'pending',
+  ).length;
 
   let mainContent = '';
   if (appState.activeTab === 'chats') mainContent = renderChatsTab();
   else if (appState.activeTab === 'frens') mainContent = renderFrensTab();
+  else if (appState.activeTab === 'crews') mainContent = renderCrewsTab();
+  else if (appState.activeTab === 'sparks') mainContent = renderSparksTab();
   else if (appState.activeTab === 'camera') mainContent = renderCameraTab();
   else if (appState.activeTab === 'moments' || appState.activeTab === 'discover')
     mainContent = renderMomentsTab();
@@ -1549,10 +2277,12 @@ function renderAuthenticatedApp() {
   const navDefs = [
     ['chats', 'Chats', ''],
     ['frens', 'Friends', pendingIn ? String(pendingIn) : ''],
+    ['crews', 'Crews & SideQuests', pendingOpShares ? String(pendingOpShares) : ''],
+    ['sparks', 'Sparks & Vibe Check', ''],
     ['moments', 'Moments', ''],
-    ['discover', 'Discover & Feed', ''],
+    ['discover', 'The Loop & Discover', ''],
     ['camera', 'Camera', ''],
-    ['profile', 'Profile & Memz', ''],
+    ['profile', 'Profile Vibes & Memz', ''],
     ['notifications', 'Notifications', unreadNotifs ? String(unreadNotifs) : ''],
     ['settings', 'Settings', ''],
   ];
@@ -1955,6 +2685,42 @@ function showE2eeKeyModal(data) {
   `);
 }
 
+function showOpShareModal(postId) {
+  const activeCrews = appState.myCrews.filter((c) => c.myStatus === 'active');
+  const activeSqs = appState.mySideQuests.filter((sq) => sq.myStatus === 'active');
+  const destOptions = [
+    ...activeCrews.map((c) => `<option value="crew:${esc(c.id)}">Crew: ${esc(c.name)}</option>`),
+    ...activeSqs.map(
+      (sq) => `<option value="sidequest:${esc(sq.id)}">SideQuest: ${esc(sq.name)}</option>`,
+    ),
+    `<option value="loop_public:loop">Public in The Loop</option>`,
+  ];
+  openModalHtml(`
+    <div data-testid="op-share-modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+        <h2 class="font-display" style="font-size:1.15rem;">🔄 Request OP-Controlled Share</h2>
+        <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+      </div>
+      <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+        <strong>Your Post. Your Call.</strong> Cross-boundary sharing requires the Original Poster's (OP) explicit permission before the target destination can view this reference.
+      </p>
+      <form id="op-share-request-form" data-post-id="${esc(postId)}" style="display:flex; flex-direction:column; gap:0.65rem;">
+        <div>
+          <label class="field-label" for="share-dest-select">Target Destination</label>
+          <select id="share-dest-select" class="field-select" required>
+            ${destOptions.join('')}
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="share-note-input">Note to OP (optional)</label>
+          <input id="share-note-input" class="field-input" placeholder="Why you'd like to share this with that circle..." />
+        </div>
+        <button id="submit-op-share-btn" type="submit" class="btn btn-primary">Send OP Share Request</button>
+      </form>
+    </div>
+  `);
+}
+
 /* ==========================================================================
    MASTER RENDER ROUTER
    ========================================================================== */
@@ -2078,7 +2844,9 @@ document.addEventListener('click', async (e) => {
     appState.activeTab = tab;
     if (tab === 'chats') await refreshConversations();
     if (tab === 'moments' || tab === 'discover' || tab === 'profile') await refreshMomentsAndMemz();
-    if (tab === 'frens' || tab === 'notifications' || tab === 'settings') await refreshMe();
+    if (tab === 'crews' || tab === 'sparks' || tab === 'discover') await refreshPhase2Data();
+    if (tab === 'frens' || tab === 'notifications' || tab === 'settings' || tab === 'profile')
+      await refreshMe();
     if (tab === 'admin') {
       const adm = await apiFetch('/api/admin/dashboard');
       appState.adminData = adm.ok ? adm.data : null;
@@ -2556,6 +3324,150 @@ document.addEventListener('click', async (e) => {
       showToast('Revoked device session(s)');
       render();
     }
+  } else if (action === 'set-loop-view') {
+    appState.loopView = target.getAttribute('data-view') || 'for_your_vibe';
+    await refreshMomentsAndMemz();
+    render();
+  } else if (action === 'set-loop-pref') {
+    const topicSlug = target.getAttribute('data-topic') || 'general';
+    const preference = target.getAttribute('data-pref') || 'more';
+    await apiFetch('/api/loop/preferences', {
+      method: 'POST',
+      body: { topicSlug, preference },
+    });
+    await refreshMomentsAndMemz();
+    showToast(`Loop preference updated: #${topicSlug} (${preference})`);
+    render();
+  } else if (action === 'open-share-modal') {
+    const postId = target.getAttribute('data-post-id') || '';
+    await refreshPhase2Data();
+    showOpShareModal(postId);
+  } else if (action === 'quick-spark-from-post') {
+    const postId = target.getAttribute('data-post-id') || '';
+    const postBody = target.getAttribute('data-post-body') || 'Post Discussion';
+    const res = await apiFetch('/api/sparks', {
+      method: 'POST',
+      body: {
+        originPostId: postId,
+        title: `Spark: ${postBody}`,
+        prompt: `Interactive Hangout & Discussion sparked from post: "${postBody}"`,
+        activityType: 'hangout',
+        visibility: 'request_to_join',
+        pollOptions: ['I am down!', 'Let us plan Saturday'],
+      },
+    });
+    if (res.ok) {
+      appState.activeSparkId = res.data.id;
+      appState.activeTab = 'sparks';
+      await refreshPhase2Data();
+      showToast('⚡ Spark created from post!');
+      render();
+    } else {
+      showToast(res.error?.message || 'Could not create Spark');
+    }
+  } else if (action === 'select-crew') {
+    appState.activeCrewId = target.getAttribute('data-crew-id');
+    await refreshPhase2Data();
+    render();
+  } else if (action === 'respond-crew-invite') {
+    const crewId = target.getAttribute('data-crew-id') || '';
+    const decision = target.getAttribute('data-decision') || 'accept';
+    const res = await apiFetch(`/api/crews/${encodeURIComponent(crewId)}/respond`, {
+      method: 'POST',
+      body: { decision },
+    });
+    if (res.ok) {
+      appState.activeCrewId = crewId;
+      await refreshPhase2Data();
+      showToast(decision === 'accept' ? 'Joined Crew!' : 'Invitation declined');
+      render();
+    }
+  } else if (action === 'select-sidequest') {
+    appState.activeSideQuestId = target.getAttribute('data-sq-id');
+    await refreshPhase2Data();
+    render();
+  } else if (action === 'respond-sq-invite') {
+    const sqId = target.getAttribute('data-sq-id') || '';
+    const decision = target.getAttribute('data-decision') || 'accept';
+    const res = await apiFetch(`/api/sidequests/${encodeURIComponent(sqId)}/respond`, {
+      method: 'POST',
+      body: { decision },
+    });
+    if (res.ok) {
+      appState.activeSideQuestId = sqId;
+      await refreshPhase2Data();
+      showToast(decision === 'accept' ? 'Joined private SideQuest!' : 'SideQuest invite declined');
+      render();
+    }
+  } else if (action === 'respond-share-req') {
+    const requestId = target.getAttribute('data-req-id') || '';
+    const decision = target.getAttribute('data-decision') || 'approve';
+    const res = await apiFetch('/api/sharing/respond', {
+      method: 'POST',
+      body: { requestId, decision },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      await refreshMe();
+      showToast(
+        decision === 'approve'
+          ? 'OP Sharing Grant approved for destination!'
+          : 'Sharing request declined',
+      );
+      render();
+    } else {
+      showToast(res.error?.message || 'Only the OP can decide sharing permissions');
+    }
+  } else if (action === 'revoke-share-grant') {
+    const grantId = target.getAttribute('data-grant-id') || '';
+    const res = await apiFetch('/api/sharing/revoke', {
+      method: 'POST',
+      body: { grantId },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      await refreshMe();
+      showToast('OP Sharing Grant revoked — destination access immediately removed!');
+      render();
+    }
+  } else if (action === 'graduate-thread') {
+    const threadId = target.getAttribute('data-thread-id') || '';
+    const title = target.getAttribute('data-thread-title') || 'Thread';
+    const res = await apiFetch(`/api/threads/${encodeURIComponent(threadId)}/graduate-sidequest`, {
+      method: 'POST',
+      body: { name: `${title} — SideQuest` },
+    });
+    if (res.ok) {
+      appState.activeSideQuestId = res.data.id;
+      await refreshPhase2Data();
+      showToast('Graduated Thread into a clean SideQuest (0 prior messages migrated)!');
+      render();
+    }
+  } else if (action === 'select-spark') {
+    appState.activeSparkId = target.getAttribute('data-spark-id');
+    await refreshPhase2Data();
+    render();
+  } else if (action === 'join-spark') {
+    const sparkId = target.getAttribute('data-spark-id') || '';
+    const res = await apiFetch(`/api/sparks/${encodeURIComponent(sparkId)}/join`, {
+      method: 'POST',
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      showToast('Requested to join Spark — awaiting OP / Host approval');
+      render();
+    }
+  } else if (action === 'bookmark-vibe-term') {
+    const termSlug = target.getAttribute('data-term-slug') || '';
+    const res = await apiFetch('/api/vibe-check/bookmark', {
+      method: 'POST',
+      body: { termSlug },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      showToast(res.data.bookmarked ? 'Saved expression to Vibe Check!' : 'Removed bookmark');
+      render();
+    }
   }
 });
 
@@ -2679,8 +3591,7 @@ document.addEventListener('submit', async (e) => {
     });
     if (res.ok) {
       await refreshMe();
-      await refreshConversations();
-      await refreshMomentsAndMemz();
+      await Promise.all([refreshConversations(), refreshMomentsAndMemz(), refreshPhase2Data()]);
       navigate('/app');
     } else {
       const errBox = document.getElementById('login-error');
@@ -2709,6 +3620,7 @@ document.addEventListener('submit', async (e) => {
     });
     await refreshMe();
     await refreshConversations();
+    await refreshPhase2Data();
     navigate('/app');
   } else if (form.id === 'user-search-form') {
     const inp = document.getElementById('user-search-input');
@@ -2742,6 +3654,240 @@ document.addEventListener('submit', async (e) => {
     if (res.ok) {
       await refreshMomentsAndMemz();
       showToast('Published post to feed!');
+      render();
+    }
+  } else if (form.id === 'loop-post-form') {
+    const bodyInp = document.getElementById('loop-post-body');
+    const topicSel = document.getElementById('loop-post-topic');
+    const visSel = document.getElementById('loop-post-vis');
+    const body = bodyInp instanceof HTMLTextAreaElement ? bodyInp.value.trim() : '';
+    const topicSlug = topicSel instanceof HTMLSelectElement ? topicSel.value : 'general';
+    const visibility = visSel instanceof HTMLSelectElement ? visSel.value : 'public';
+    if (!body) return;
+    const res = await apiFetch('/api/scoped-posts', {
+      method: 'POST',
+      body: { scopeType: 'loop', body, topicSlug, visibility },
+    });
+    if (res.ok) {
+      await refreshMomentsAndMemz();
+      showToast('Published to The Loop!');
+      render();
+    }
+  } else if (form.id === 'create-crew-form') {
+    const nameInp = document.getElementById('crew-name-input');
+    const descInp = document.getElementById('crew-desc-input');
+    const catSel = document.getElementById('crew-cat-select');
+    const visSel = document.getElementById('crew-vis-select');
+    const res = await apiFetch('/api/crews', {
+      method: 'POST',
+      body: {
+        name: nameInp instanceof HTMLInputElement ? nameInp.value.trim() : '',
+        description: descInp instanceof HTMLInputElement ? descInp.value.trim() : '',
+        category: catSel instanceof HTMLSelectElement ? catSel.value : 'Lifestyle',
+        visibility: visSel instanceof HTMLSelectElement ? visSel.value : 'private',
+      },
+    });
+    if (res.ok) {
+      appState.activeCrewId = res.data.id;
+      await refreshPhase2Data();
+      showToast(`Created Crew "${res.data.name}" (${res.data.visibility})!`);
+      render();
+    } else {
+      showToast(res.error?.message || 'Could not create Crew');
+    }
+  } else if (form.id === 'crew-invite-form') {
+    const crewId = form.getAttribute('data-crew-id') || '';
+    const inp = document.getElementById('crew-invite-input');
+    const targetUsernameOrId = inp instanceof HTMLInputElement ? inp.value.trim() : '';
+    if (!crewId || !targetUsernameOrId) return;
+    const res = await apiFetch(`/api/crews/${encodeURIComponent(crewId)}/membership`, {
+      method: 'POST',
+      body: { action: 'invite', targetUsernameOrId },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      showToast(`Invited ${targetUsernameOrId} to Crew!`);
+      render();
+    } else {
+      showToast(res.error?.message || 'Invite failed');
+    }
+  } else if (form.id === 'crew-post-form') {
+    const crewId = form.getAttribute('data-crew-id') || '';
+    const inp = document.getElementById('crew-post-body');
+    const body = inp instanceof HTMLInputElement ? inp.value.trim() : '';
+    if (!crewId || !body) return;
+    const res = await apiFetch('/api/scoped-posts', {
+      method: 'POST',
+      body: { scopeType: 'crew', scopeId: crewId, body, visibility: 'crew' },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      showToast('Published OP-controlled post to Crew!');
+      render();
+    }
+  } else if (form.id === 'create-thread-form') {
+    const scopeType = form.getAttribute('data-scope-type') || 'crew';
+    const scopeId = form.getAttribute('data-scope-id') || '';
+    const titleInp = document.getElementById('thread-title-input');
+    const msgInp = document.getElementById('thread-msg-input');
+    const res = await apiFetch('/api/threads', {
+      method: 'POST',
+      body: {
+        scopeType,
+        scopeId,
+        title: titleInp instanceof HTMLInputElement ? titleInp.value.trim() : '',
+        initialMessage: msgInp instanceof HTMLInputElement ? msgInp.value.trim() : '',
+      },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      showToast('Created focused discussion Thread!');
+      render();
+    }
+  } else if (form.id === 'create-sidequest-form') {
+    const parentSel = document.getElementById('sq-parent-crew-select');
+    const nameInp = document.getElementById('sq-name-input');
+    const purpInp = document.getElementById('sq-purpose-input');
+    const invInp = document.getElementById('sq-invite-input');
+    const inviteUsernamesOrIds =
+      invInp instanceof HTMLInputElement
+        ? invInp.value
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+    const res = await apiFetch('/api/sidequests', {
+      method: 'POST',
+      body: {
+        parentCrewId: parentSel instanceof HTMLSelectElement ? parentSel.value : '',
+        name: nameInp instanceof HTMLInputElement ? nameInp.value.trim() : '',
+        purpose: purpInp instanceof HTMLInputElement ? purpInp.value.trim() : '',
+        inviteUsernamesOrIds,
+      },
+    });
+    if (res.ok) {
+      appState.activeSideQuestId = res.data.id;
+      await refreshPhase2Data();
+      showToast('Launched invite-only SideQuest (Parent Crew Lead excluded unless invited)!');
+      render();
+    } else {
+      showToast(res.error?.message || 'Could not launch SideQuest');
+    }
+  } else if (form.id === 'sq-post-form') {
+    const sqId = form.getAttribute('data-sq-id') || '';
+    const inp = document.getElementById('sq-post-body');
+    const body = inp instanceof HTMLInputElement ? inp.value.trim() : '';
+    if (!sqId || !body) return;
+    const res = await apiFetch('/api/scoped-posts', {
+      method: 'POST',
+      body: { scopeType: 'sidequest', scopeId: sqId, body, visibility: 'sidequest' },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      showToast('Posted privately inside SideQuest!');
+      render();
+    }
+  } else if (form.id === 'op-share-request-form') {
+    const postId = form.getAttribute('data-post-id') || '';
+    const destSel = document.getElementById('share-dest-select');
+    const noteInp = document.getElementById('share-note-input');
+    const rawDest = destSel instanceof HTMLSelectElement ? destSel.value : 'loop_public:loop';
+    const [destinationType, destinationId] = rawDest.split(':');
+    const res = await apiFetch('/api/sharing/request', {
+      method: 'POST',
+      body: {
+        postId,
+        destinationType,
+        destinationId,
+        note: noteInp instanceof HTMLInputElement ? noteInp.value.trim() : '',
+      },
+    });
+    if (res.ok) {
+      closeModal();
+      await refreshPhase2Data();
+      await refreshMe();
+      showToast(
+        res.data.status === 'pending_op_approval'
+          ? 'OP Sharing Permission Request sent — locked until OP approves!'
+          : 'Shared immediately (you are the OP)!',
+      );
+      render();
+    } else {
+      showToast(res.error?.message || 'Sharing request rejected');
+    }
+  } else if (form.id === 'create-spark-form') {
+    const titleInp = document.getElementById('spark-title-input');
+    const promptInp = document.getElementById('spark-prompt-input');
+    const actSel = document.getElementById('spark-activity-select');
+    const visSel = document.getElementById('spark-vis-select');
+    const pollsInp = document.getElementById('spark-polls-input');
+    const pollOptions =
+      pollsInp instanceof HTMLInputElement
+        ? pollsInp.value
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+    const res = await apiFetch('/api/sparks', {
+      method: 'POST',
+      body: {
+        title: titleInp instanceof HTMLInputElement ? titleInp.value.trim() : '',
+        prompt: promptInp instanceof HTMLInputElement ? promptInp.value.trim() : '',
+        activityType: actSel instanceof HTMLSelectElement ? actSel.value : 'hangout',
+        visibility: visSel instanceof HTMLSelectElement ? visSel.value : 'request_to_join',
+        pollOptions,
+      },
+    });
+    if (res.ok) {
+      appState.activeSparkId = res.data.id;
+      await refreshPhase2Data();
+      showToast('⚡ Created new Spark!');
+      render();
+    }
+  } else if (form.id === 'spark-message-form') {
+    const sparkId = form.getAttribute('data-spark-id') || '';
+    const msgInp = document.getElementById('spark-msg-input');
+    const voteSel = document.getElementById('spark-vote-select');
+    const res = await apiFetch(`/api/sparks/${encodeURIComponent(sparkId)}/messages`, {
+      method: 'POST',
+      body: {
+        body: msgInp instanceof HTMLInputElement ? msgInp.value.trim() : '',
+        voteOption:
+          voteSel instanceof HTMLSelectElement && voteSel.value ? voteSel.value : undefined,
+      },
+    });
+    if (res.ok) {
+      await refreshPhase2Data();
+      render();
+    }
+  } else if (form.id === 'vibe-check-detect-form') {
+    const inp = document.getElementById('vibe-check-detect-input');
+    appState.vibeCheckSampleText = inp instanceof HTMLInputElement ? inp.value.trim() : '';
+    const res = await apiFetch('/api/vibe-check/detect', {
+      method: 'POST',
+      body: { text: appState.vibeCheckSampleText },
+    });
+    if (res.ok) {
+      appState.vibeCheckDetected = res.data.matches || [];
+      render();
+    }
+  } else if (form.id === 'vibe-check-search-form') {
+    const inp = document.getElementById('vibe-check-search-input');
+    appState.vibeCheckQuery = inp instanceof HTMLInputElement ? inp.value.trim() : '';
+    await refreshPhase2Data();
+    render();
+  } else if (form.id === 'vibe-check-suggest-form') {
+    const termInp = document.getElementById('vc-suggest-term');
+    const meanInp = document.getElementById('vc-suggest-meaning');
+    const res = await apiFetch('/api/vibe-check/suggest', {
+      method: 'POST',
+      body: {
+        term: termInp instanceof HTMLInputElement ? termInp.value.trim() : '',
+        meaning: meanInp instanceof HTMLInputElement ? meanInp.value.trim() : '',
+      },
+    });
+    if (res.ok) {
+      showToast('Submitted new expression to Vibe Check!');
       render();
     }
   } else if (form.classList.contains('post-comment-form')) {
@@ -2796,21 +3942,39 @@ document.addEventListener('submit', async (e) => {
     }
   } else if (form.id === 'profile-edit-form') {
     const fd = new FormData(form);
-    const res = await apiFetch('/api/me/profile', {
-      method: 'PATCH',
-      body: {
-        displayName: fd.get('displayName'),
-        bio: fd.get('bio'),
-        vibePreset: fd.get('vibePreset'),
-        accentColor: fd.get('accentColor'),
-      },
-    });
-    if (res.ok) {
+    const [res1, res2] = await Promise.all([
+      apiFetch('/api/me/profile', {
+        method: 'PATCH',
+        body: {
+          displayName: fd.get('displayName'),
+          bio: fd.get('bio'),
+          vibePreset: fd.get('vibePreset'),
+          accentColor: fd.get('accentColor'),
+        },
+      }),
+      apiFetch('/api/me/profile-vibes', {
+        method: 'PATCH',
+        body: {
+          displayName: fd.get('displayName'),
+          bio: fd.get('bio'),
+          vibePreset: fd.get('vibePreset'),
+          accentColor: fd.get('accentColor'),
+          profileEmoji: fd.get('profileEmoji') || '⚡',
+          favoriteMusic: fd.get('favoriteMusic') || '',
+          hobbies: fd.get('hobbies') || '',
+          favoriteGames: fd.get('favoriteGames') || '',
+          fieldPrivacy: {
+            music: fd.get('musicPrivacy') || 'friends',
+          },
+        },
+      }),
+    ]);
+    if (res1.ok && res2.ok) {
       await refreshMe();
-      showToast('Profile updated!');
+      showToast('Profile Vibes & Field-Level Privacy updated!');
       render();
     } else {
-      showToast(res.error?.message || 'Invalid profile fields');
+      showToast(res1.error?.message || res2.error?.message || 'Invalid profile fields');
     }
   } else if (form.id === 'privacy-settings-form') {
     const fd = new FormData(form);
@@ -2912,7 +4076,12 @@ async function boot() {
   }
   const authed = await refreshMe();
   if (authed) {
-    await Promise.all([refreshConversations(), refreshMomentsAndMemz(), refreshCalls()]);
+    await Promise.all([
+      refreshConversations(),
+      refreshMomentsAndMemz(),
+      refreshCalls(),
+      refreshPhase2Data(),
+    ]);
     if (appState.conversations[0] && !appState.activeConvId) {
       await loadActiveMessages(appState.conversations[0].id);
     }

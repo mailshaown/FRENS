@@ -730,6 +730,135 @@ def run_suite() -> int:
             record("E2E-28", "Enroll TOTP 2FA, manage Active Device Sessions & configure Notification Categories", True)
 
             # ------------------------------------------------------------------
+            # E2E-29: Phase 2 — Profile Vibes Field-Level Privacy & Vibe Check Assistant
+            # ------------------------------------------------------------------
+            page_maya.click("#desk-nav-profile")
+            page_maya.wait_for_selector("[data-testid='profile-vibes-card']")
+            page_maya.select_option("#prof-vibe", "Locked In")
+            page_maya.fill("#prof-music", "Boards of Canada — Music Has the Right")
+            page_maya.fill("#prof-hobbies", "35mm Film & Modular Synths")
+            page_maya.fill("#prof-games", "Outer Wilds")
+            page_maya.select_option("#priv-field-music", "friends")
+            page_maya.click("#profile-save-btn")
+            page_maya.wait_for_function(
+                "() => document.querySelector('[data-testid=\"pv-music-val\"]')?.innerText.includes('Boards of Canada')"
+            )
+
+            # Navigate to Sparks & Vibe Check tab and test contextual slang decoder
+            page_maya.click("#desk-nav-sparks")
+            page_maya.wait_for_selector("[data-testid='vibe-check-section']")
+            assert page_maya.locator("[data-testid='vibe-check-term-card']").count() >= 14
+            page_maya.fill("#vibe-check-detect-input", "No cap that analog synth patch ate, bet!")
+            page_maya.click("#vibe-check-detect-submit")
+            page_maya.wait_for_selector("[data-testid='vibe-check-detect-results']")
+            detected_text = page_maya.text_content("[data-testid='vibe-check-detect-results']") or ""
+            assert "No Cap" in detected_text and "Ate" in detected_text and "Bet" in detected_text
+            page_maya.click(".bookmark-vibe-btn")
+            page_maya.wait_for_function(
+                "() => document.querySelector('.bookmark-vibe-btn')?.innerText.includes('Saved')"
+            )
+            record("E2E-29", "Configure Profile Vibes field-level privacy & decode Gen Z expressions in Vibe Check", True)
+
+            # ------------------------------------------------------------------
+            # E2E-30: Phase 2 — Crews & SideQuests (Parent Crew Lead Exclusion Boundary)
+            # ------------------------------------------------------------------
+            page_maya.click("#desk-nav-crews")
+            page_maya.wait_for_selector("#create-crew-form")
+            page_maya.fill("#crew-name-input", "Class of '98 Crew")
+            page_maya.fill("#crew-desc-input", "Alumni memories, film scans, and reunions")
+            page_maya.click("#create-crew-submit")
+            page_maya.wait_for_selector("#crew-invite-form")
+            page_maya.fill("#crew-invite-input", "@liam.e2e")
+            page_maya.click("#crew-invite-submit")
+            page_maya.wait_for_timeout(150)
+
+            # Liam accepts the Crew invite and freely launches an invite-only SideQuest WITHOUT Maya
+            page_liam.click("#desk-nav-crews")
+            page_liam.wait_for_selector(".accept-crew-invite-btn")
+            page_liam.click(".accept-crew-invite-btn")
+            page_liam.wait_for_selector("#crew-post-form")
+            page_liam.fill("#sq-name-input", "Surprise Rooftop Reunion — SideQuest")
+            page_liam.fill("#sq-purpose-input", "Secret planning circle excluding Crew Lead Maya")
+            page_liam.click("#create-sidequest-submit")
+            page_liam.wait_for_selector("[data-testid='active-sidequest-panel']")
+            liam_sq_id = page_liam.get_attribute("#sq-post-form", "data-sq-id")
+            assert liam_sq_id
+
+            # Verify Maya (the Parent Crew Lead!) sees 0 SideQuests and gets 403 on direct API probe
+            page_maya.click("#desk-nav-crews")
+            page_maya.wait_for_timeout(150)
+            assert page_maya.locator("[data-testid='sidequest-row']").count() == 0
+            maya_sq_probe = page_maya.evaluate(
+                "async (sqId) => (await fetch(`/api/sidequests/${encodeURIComponent(sqId)}`)).status",
+                liam_sq_id,
+            )
+            assert maya_sq_probe == 403
+            record("E2E-30", "Create Crew & SideQuest and enforce Parent Crew Lead exclusion boundary (403)", True)
+
+            # ------------------------------------------------------------------
+            # E2E-31: Phase 2 — OP-Controlled Sharing Request, Approval Grant & Immediate Revocation
+            # ------------------------------------------------------------------
+            # Maya posts an OP-controlled post inside Class of '98 Crew
+            page_maya.fill("#crew-post-body", "Exclusive 35mm darkroom prints from our 1998 campus archive!")
+            page_maya.click("#crew-post-submit")
+            page_maya.wait_for_selector("[data-testid='crew-post-card']")
+
+            # Liam refreshes Class of '98 Crew and requests to share Maya's post to The Loop
+            page_liam.click("#desk-nav-crews")
+            page_liam.wait_for_selector("[data-testid='crew-post-card']")
+            page_liam.click("[data-testid='crew-post-card'] [data-action='open-share-modal']")
+            page_liam.wait_for_selector("[data-testid='op-share-modal']")
+            page_liam.select_option("#share-dest-select", "loop_public:loop")
+            page_liam.fill("#share-note-input", "Can we share this archive update to The Loop?")
+            page_liam.click("#submit-op-share-btn")
+            page_liam.wait_for_function("() => !document.querySelector('[data-testid=\"op-share-modal\"]')")
+
+            # Maya (OP) sees the incoming permission request, approves it, and then revokes the grant
+            page_maya.click("#desk-nav-crews")
+            page_maya.wait_for_selector(".op-approve-share-btn")
+            page_maya.click(".op-approve-share-btn")
+            page_maya.wait_for_selector(".op-revoke-grant-btn")
+            page_maya.click(".op-revoke-grant-btn")
+            page_maya.wait_for_function(
+                "() => document.querySelectorAll('[data-testid=\"op-active-grant-row\"]').length === 0"
+            )
+            record("E2E-31", "Enforce OP-Controlled Sharing request, destination grant approval & instant revocation", True)
+
+            # ------------------------------------------------------------------
+            # E2E-32: Phase 2 — The Loop Discovery Feed, Sparks & Threads Graduation to SideQuest
+            # ------------------------------------------------------------------
+            page_maya.click("#desk-nav-discover")
+            page_maya.wait_for_selector("[data-testid='the-loop-section']")
+            page_maya.fill("#loop-post-body", "Hosting an analog synth & 35mm photowalk at sunset — who's down?")
+            page_maya.select_option("#loop-post-topic", "Photography")
+            page_maya.click("#loop-post-submit")
+            page_maya.wait_for_selector("[data-testid='loop-item-card']")
+            assert page_maya.locator("[data-testid='loop-why-badge']").count() >= 1
+
+            # Transform the Loop post into an interactive Spark with 1 click
+            page_maya.click(".loop-spark-btn")
+            page_maya.wait_for_selector("[data-testid='active-spark-panel']")
+            page_maya.fill("#spark-msg-input", "Bringing Portra 400 and the Roland Juno!")
+            page_maya.click("#spark-msg-submit")
+            page_maya.wait_for_function(
+                "() => document.querySelector('[data-testid=\"spark-messages-list\"]')?.innerText.includes('Roland Juno')"
+            )
+
+            # Create a Focused Thread inside Maya's Crew and Graduate it to a clean SideQuest
+            page_maya.click("#desk-nav-crews")
+            page_maya.wait_for_selector("#create-thread-form")
+            page_maya.fill("#thread-title-input", "Darkroom Lens Calibration")
+            page_maya.fill("#thread-msg-input", "Testing 50mm planar optics")
+            page_maya.click("#create-thread-submit")
+            page_maya.wait_for_selector(".graduate-thread-btn")
+            page_maya.click(".graduate-thread-btn")
+            page_maya.wait_for_selector("[data-testid='active-sidequest-panel']")
+            # Graduated SideQuest must start with 0 auto-migrated posts
+            assert page_maya.locator("[data-testid='sq-post-card']").count() == 0
+            page_maya.screenshot(path=str(SCREENSHOT_DIR / "13_phase2_crews_sidequests_sparks_loop.png"))
+            record("E2E-32", "Publish in The Loop, launch interactive Spark & graduate Thread to clean SideQuest", True)
+
+            # ------------------------------------------------------------------
             # E2E-21: Self-service Account Deletion & Cascading Purge
             # ------------------------------------------------------------------
             page_liam.click("#desk-nav-settings")

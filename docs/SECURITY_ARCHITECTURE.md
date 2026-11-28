@@ -45,9 +45,10 @@ sequenceDiagram
 ```
 
 ### Key Management, Rotation & Moderation Compatibility
+
 - **Client Key Storage:** Private keys remain on the client inside `IndexedDB` (using non-extractable `CryptoKey` handles for WebCrypto ECDH/AES keys and optional Argon2id/PBKDF2 passphrase-wrapped export bundles for device migration).
 - **Encrypted Attachments:** When sending media in an E2EE conversation, the client generates a single-use random 256-bit symmetric file key + IV, encrypts the file bytes before uploading to Supabase Storage (`media_assets.is_encrypted = true`), and transmits the file key + SHA-256 ciphertext digest inside the encrypted message envelope.
-- **Key Rotation & Device Changes:** Rotating keys or registering a new device publishes a new row in `public_encryption_keys` and inserts a visible system banner in E2EE threads (*" Maya's security key changed — tap to verify"*).
+- **Key Rotation & Device Changes:** Rotating keys or registering a new device publishes a new row in `public_encryption_keys` and inserts a visible system banner in E2EE threads (_" Maya's security key changed — tap to verify"_).
 - **Group Messaging (`Frenzy`):** MVP Frenzy groups use TLS 1.3 in transit + PostgreSQL/Storage encryption at rest + strict RLS membership enforcement (immediately blocking removed members from future messages). If encrypted group messaging is enabled in a later phase, it will adopt an established TreeKEM / Messaging Layer Security (MLS, RFC 9420) or Sender Keys library rather than ad-hoc key sharing.
 - **Moderation in E2EE Conversations:** Administrators have **zero silent backdoor** into encrypted messages. Moderation relies exclusively on decrypted message context voluntarily submitted by the reporting participant when filing a safety report (`user_reports.voluntary_evidence_json`).
 
@@ -56,25 +57,31 @@ sequenceDiagram
 ## 4. Application & Infrastructure Security Controls
 
 ### 4.1 Content Security Policy (CSP) & HTTP Security Headers
+
 Configured via Next.js Middleware:
+
 - `Content-Security-Policy`: `default-src 'self'; script-src 'self' 'nonce-<random>'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=()` (explicitly disables geolocation and third-party iframe camera access).
 
 ### 4.2 Input Validation, XSS & SQL Injection Protection
+
 - All Server Actions, Route Handlers, and Edge Functions validate payloads with shared `Zod` schemas (`@frens/types`).
 - User-generated text (bios, messages, captions, comments) is rendered as escaped React text nodes — `dangerouslySetInnerHTML` is banned by ESLint rule across user content surfaces.
 - Parameterized queries via Supabase / PostgREST prevent SQL injection; dynamic sorting/filtering strictly whitelists allowed column enums.
 
 ### 4.3 Secure Media Storage & Upload Pipeline
+
 1. **Private Buckets Only:** Buckets (`avatars`, `covers`, `chat-media`, `drops`, `moments`, `memz`) are configured with `public = false` (or signed-read avatars respecting profile visibility).
 2. **Magic-Byte & Size Verification:** Rejects disguised executables/HTML/SVG script uploads in user photo slots (`image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm` verified by file header bytes, not file extension alone).
 3. **Metadata (EXIF/GPS) Stripping:** Client canvas re-encoding strips camera EXIF GPS coordinates, serial numbers, and timestamps before upload.
 4. **Short-Lived Signed URLs:** Signed download URLs default to `300s` TTL (`60s` TTL for `view_once` Drops), issued only after RLS authorization succeeds.
 
 ### 4.4 Rate Limiting & Abuse Prevention
+
 Sliding-window rate limits enforced per authenticated `user_id` and client IP:
+
 - Auth login / OTP verification: `5 attempts / 5 min`
 - Username availability check: `20 req / min`
 - Outgoing friend requests: `30 req / hour`
@@ -82,6 +89,7 @@ Sliding-window rate limits enforced per authenticated `user_id` and client IP:
 - Report submission: `10 reports / hour`
 
 ### 4.5 Administrative Least-Privilege & Immutable Audit Trail
+
 - Admin routes (`/admin/*`) verify session MFA/aal level (where configured) and active `admin_roles` membership on every server request.
 - Every administrative read of sensitive case metadata or state-changing moderation action invokes an atomic database transaction that writes `(actor_id, actor_role, action, target_table, target_record_id, reason, created_at)` to `admin_audit_logs`.
 - A PostgreSQL `BEFORE UPDATE OR DELETE` trigger on `admin_audit_logs` raises an exception, guaranteeing tamper-evident operational history.

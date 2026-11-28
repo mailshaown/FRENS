@@ -190,7 +190,10 @@ select:focus-visible {
   border-radius: var(--radius-btn);
   border: var(--border-w) solid transparent;
   cursor: pointer;
-  transition: transform 110ms ease, background-color 140ms ease, border-color 140ms ease;
+  transition:
+    transform 110ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease;
   text-decoration: none;
   min-height: 38px;
 }
